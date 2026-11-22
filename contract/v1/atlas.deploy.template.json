@@ -1,0 +1,46 @@
+{
+  "contract": "atlas-deploy/v1",
+  "id": "example-service",
+  "version": "1.0.0",
+  "name": "Example Service",
+  "description": "Example Atlas-managed Windows service.",
+  "homepage": "https://example-service.atlas.example.com",
+  "health": "http://127.0.0.1:32685/healthz",
+  "build": {
+    "command": "go",
+    "args": [
+      "build",
+      "-o",
+      "dist/sample-service.exe",
+      "./cmd/sample-service"
+    ],
+    "timeoutSeconds": 600
+  },
+  "package": {
+    "include": [
+      "dist/**"
+    ]
+  },
+  "service": {
+    "name": "Atlas.ExampleService",
+    "entrypoint": "dist/sample-service.exe",
+    "workingDirectory": "dist",
+    "environment": {
+      "ATLAS_ENV_FILE": "D:\\AtlasApps\\example-service\\config\\app.env"
+    },
+    "startTimeoutSeconds": 60
+  },
+  "data": {
+    "directories": [
+      "data"
+    ]
+  },
+  "backup": {
+    "mode": "copy",
+    "keep": 2
+  },
+  "ingress": {
+    "host": "example-service.atlas.example.com",
+    "upstream": "127.0.0.1:32685"
+  }
+}

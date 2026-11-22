@@ -1,0 +1,111 @@
+package contract
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"path"
+	"strings"
+	"testing"
+
+	"atlas.local/atlas-console/internal/deploy"
+)
+
+func TestTemplateZip(t *testing.T) {
+	data, err := TemplateZip()
+	if err != nil {
+		t.Fatalf("TemplateZip() error = %v", err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("open zip: %v", err)
+	}
+
+	files := make(map[string][]byte, len(reader.File))
+	for _, file := range reader.File {
+		if !strings.HasPrefix(file.Name, "atlas-contract-v1/") {
+			t.Fatalf("unexpected zip entry %q", file.Name)
+		}
+		handle, err := file.Open()
+		if err != nil {
+			t.Fatalf("open %s: %v", file.Name, err)
+		}
+		var content bytes.Buffer
+		if _, err := content.ReadFrom(handle); err != nil {
+			handle.Close()
+			t.Fatalf("read %s: %v", file.Name, err)
+		}
+		handle.Close()
+		files[strings.TrimPrefix(file.Name, "atlas-contract-v1/")] = content.Bytes()
+	}
+
+	for _, name := range Files() {
+		if _, ok := files[name]; !ok {
+			t.Errorf("zip is missing %s", name)
+		}
+	}
+	if got := strings.TrimSpace(string(files["version"])); got != Version {
+		t.Fatalf("version file = %q, constant = %q", got, Version)
+	}
+}
+
+func TestDeployTemplateMatchesReleaseContract(t *testing.T) {
+	data, err := fs.ReadFile(FS, path.Join("v1", "atlas.deploy.template.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := deploy.ParseRelease(data, true)
+	if err != nil {
+		t.Fatalf("ParseRelease(template) error = %v", err)
+	}
+	if release.ID == "" || release.Service.Name == "" {
+		t.Fatalf("template parsed as %#v", release)
+	}
+}
+
+func TestOpenAPIIncludesCurrentEndpoints(t *testing.T) {
+	data, err := fs.ReadFile(FS, path.Join("v1", "openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Info struct {
+			Version string `json:"version"`
+		} `json:"info"`
+		Paths      map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(data, &document); err != nil {
+		t.Fatalf("decode openapi.json: %v", err)
+	}
+	if document.Info.Version != Version {
+		t.Fatalf("openapi version = %q, contract version = %q", document.Info.Version, Version)
+	}
+	for _, endpoint := range []string{
+		"/api/retired-services",
+		"/api/retired-services/{key}",
+		"/api/retired-services/{key}/delete",
+		"/api/retired-deletions/{jobId}",
+		"/api/agent/deployments",
+		"/api/deployments",
+		"/api/deployments/{jobId}/approve",
+		"/api/deployments/{jobId}/reject",
+		"/api/deployment-tokens",
+	} {
+		if _, ok := document.Paths[endpoint]; !ok {
+			t.Errorf("openapi.json is missing %s", endpoint)
+		}
+	}
+	for _, schema := range []string{
+		"RetiredService",
+		"RetiredDeleteRequest",
+		"RetiredDeletionJob",
+	} {
+		if _, ok := document.Components.Schemas[schema]; !ok {
+			t.Errorf("openapi.json is missing schema %s", schema)
+		}
+	}
+}

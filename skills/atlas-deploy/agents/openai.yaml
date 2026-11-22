@@ -1,0 +1,4 @@
+interface:
+  display_name: "Atlas 项目部署"
+  short_description: "把 Windows 服务项目准备并部署到 Atlas"
+  default_prompt: "使用 $atlas-deploy 检查本项目并准备 Atlas 部署；完成本地验证后先询问我，再上传到 20 服务器。"

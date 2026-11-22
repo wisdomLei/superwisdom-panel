@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <id>Atlas.SampleApp</id>
+  <name>Atlas Sample App</name>
+  <description>Sample App FastAPI backend managed by Atlas Console.</description>
+
+  <executable>D:\sample-app\.venv\Scripts\python.exe</executable>
+  <arguments>-m uvicorn main:app --host 127.0.0.1 --port 8001</arguments>
+  <workingdirectory>D:\sample-app\backend</workingdirectory>
+  <env name="ENVIRONMENT" value="app"/>
+
+  <startmode>Automatic</startmode>
+  <stoptimeout>30 sec</stoptimeout>
+  <onfailure action="restart" delay="5 sec"/>
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="none"/>
+
+  <logpath>D:\sample-app\logs\winsw</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>4</keepFiles>
+  </log>
+</service>

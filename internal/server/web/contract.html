@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b1014">
+  <title>接入契约 · Atlas Console</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/theme.js"></script>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="contract-page">
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-system" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="13" rx="2"/>
+      <path d="M8 21h8M12 17v4"/>
+    </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/>
+    </symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+      <path d="m15 6-6 6 6 6"/>
+    </symbol>
+  </svg>
+
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Atlas Console 首页">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="brand-copy"><strong>ATLAS</strong><small>SERVICE CONSOLE</small></span>
+    </a>
+    <nav class="topnav" aria-label="主导航">
+      <a href="/">服务目录</a>
+      <a href="/contract/v1/template.zip" download>下载模板</a>
+    </nav>
+    <div class="session-area">
+      <div class="theme-switch" data-theme-switch role="group" aria-label="外观主题"></div>
+      <a class="button button-quiet button-compact" href="/">
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+        返回面板
+      </a>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="contract-hero">
+      <p class="eyebrow"><span class="pulse-dot"></span>ATLAS CONTRACT · 1.9.0</p>
+      <h1>服务接入契约</h1>
+      <p>项目通过 <code>&lt;id&gt;.json</code> 清单注册；清单是唯一事实来源。发布、校验和移除都不需要重启面板。</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="/contract/v1/template.zip" download>下载 v1 接入包</a>
+        <a class="button button-quiet" href="/contract/v1/schema.json" target="_blank" rel="noopener">JSON Schema</a>
+        <a class="button button-quiet" href="/contract/v1/openapi.json" target="_blank" rel="noopener">API 描述</a>
+      </div>
+    </section>
+
+    <section class="contract-grid">
+      <article class="contract-card">
+        <h2>发布清单</h2>
+        <pre class="code-block"><code>atlasctl init -id sample-app `
+  -name "Sample App" `
+  -homepage https://sample.atlas.example.com
+
+atlasctl validate -file sample-app.json
+atlasctl publish -file sample-app.json `
+  -dir C:\ProgramData\Atlas\services.d</code></pre>
+        <p>文件名必须与 <code>id</code> 一致。格式错误的文件会单独报错，不影响其他服务。</p>
+      </article>
+
+      <article class="contract-card">
+        <h2>能力</h2>
+        <ul>
+          <li>展示：主页、描述、图标、标签。</li>
+          <li>健康：可选 <code>health</code>，默认只探测 loopback。</li>
+          <li>控制：WinSW 包装为 <code>Atlas.*</code> Windows 服务后授权启停。</li>
+          <li>日志：可选声明项目内日志目录，管理员可查看末尾内容。</li>
+        </ul>
+        <pre class="code-block"><code>"control": {
+  "type": "windows-service",
+  "target": "Atlas.SampleApp",
+  "actions": ["start", "stop", "restart"]
+}</code></pre>
+      </article>
+
+      <article class="contract-card">
+        <h2>目录、日志与卸载</h2>
+        <p><code>management</code> 仅适用于 <code>windows-service</code>。只声明目录时只能查看；声明隔离策略后才允许卸载。</p>
+        <pre class="code-block"><code>"management": {
+  "directory": "D:\\sample-app",
+  "logs": { "directory": "logs" },
+  "uninstall": { "mode": "quarantine" }
+}</code></pre>
+        <p><code>logs.directory</code> 必须是项目内相对路径。日志查看仅限管理员，最多 200 个文件、300 行和末尾 512 KiB；v1 不提供下载、删除、搜索或编码切换。</p>
+        <p>卸载只停止服务、移动目录、注销服务并归档清单。文件进入同卷 <code>_atlas-retired\&lt;id&gt;-&lt;UTC&gt;</code>，固定保留 7 天后自动永久删除；管理员也可在记录详情中再次确认并立即删除。安全校验失败时文件保留并标记为自动回收受阻。</p>
+      </article>
+
+      <article class="contract-card">
+        <h2>下载文件</h2>
+        <div class="download-list">
+          <a href="/contract/v1/template.zip"><span>template.zip</span><span>全部文件</span></a>
+          <a href="/contract/v1/schema.json"><span>schema.json</span><span>JSON Schema</span></a>
+          <a href="/contract/v1/template.json"><span>template.json</span><span>清单示例</span></a>
+          <a href="/contract/v1/atlas.deploy.schema.json"><span>atlas.deploy.schema.json</span><span>发布描述 Schema</span></a>
+          <a href="/contract/v1/atlas.deploy.template.json"><span>atlas.deploy.template.json</span><span>发布描述示例</span></a>
+          <a href="/contract/v1/winsw-template.xml"><span>winsw-template.xml</span><span>Windows 服务模板</span></a>
+          <a href="/contract/v1/openapi.json"><span>openapi.json</span><span>API</span></a>
+          <a href="/contract/v1/version"><span>version</span><span>契约版本</span></a>
+        </div>
+      </article>
+    </section>
+
+    <p class="contract-footnote">
+      安全边界：清单拒绝未知字段；服务目标必须匹配 <code>Atlas.*</code>；面板只调用固定 SCM 操作，不执行清单中的脚本或任意命令。
+    </p>
+  </main>
+</body>
+</html>

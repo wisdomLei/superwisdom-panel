@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.example.com/contract/v1/schema.json",
+  "title": "Atlas Service Manifest v1",
+  "description": "The versioned registration contract between an internal service and Atlas Console.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "homepage"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$",
+      "description": "Stable identifier. The published filename must be <id>.json."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "icon": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Prefer HTTPS. Plain HTTP is intended only for loopback development."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      }
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "health": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Must return HTTP 2xx. Targets loopback by default."
+    },
+    "control": {
+      "$ref": "#/$defs/control"
+    },
+    "management": {
+      "$ref": "#/$defs/management"
+    },
+    "runtime": {
+      "$ref": "#/$defs/runtime"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "management"
+        ]
+      },
+      "then": {
+        "required": [
+          "control"
+        ],
+        "properties": {
+          "control": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "windows-service"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "none",
+            "windows-service"
+          ],
+          "default": "none"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^Atlas\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "none"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "maxLength": 0
+              },
+              "actions": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "windows-service"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "target",
+              "actions"
+            ]
+          }
+        }
+      ]
+    },
+    "management": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "directory"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "pattern": "^[A-Za-z]:[\\\\/].+",
+          "description": "Absolute local Windows path. The runtime additionally rejects UNC/device paths, volume roots, reparse points, and paths outside the configured managed roots before an uninstall."
+        },
+        "logs": {
+          "$ref": "#/$defs/logsPolicy"
+        },
+        "uninstall": {
+          "$ref": "#/$defs/uninstallPolicy"
+        }
+      }
+    },
+    "logsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "directory"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "pattern": "^(?!(?:\\.{1,2})(?:[\\\\/]|$))(?:(?!(?:\\.{1,2})(?:[\\\\/]|$))[^\\\\/:\\x00-\\x1F\\x7F]+[\\\\/])*(?!(?:\\.{1,2})(?:[\\\\/]|$))[^\\\\/:\\x00-\\x1F\\x7F]+$",
+          "description": "Read-only log directory relative to management.directory. Absolute paths, drive letters, UNC/device paths, dot segments, empty segments, and reparse points are rejected."
+        }
+      }
+    },
+    "uninstallPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "const": "quarantine",
+          "description": "Move project files to the same-volume _atlas-retired directory. Quarantined files are permanently removed after a fixed seven-day retention period, or sooner when an authenticated administrator confirms immediate deletion."
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "startTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      }
+    }
+  }
+}

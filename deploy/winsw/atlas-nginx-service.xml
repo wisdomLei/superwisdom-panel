@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <id>Atlas.Nginx</id>
+  <name>Atlas Nginx</name>
+  <description>Consolidated nginx entry point for Atlas services and Sample App.</description>
+
+  <executable>%BASE%\nginx.exe</executable>
+  <arguments>-p C:\nginx\ -c conf\nginx.conf</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <startmode>Automatic</startmode>
+  <stoptimeout>30 sec</stoptimeout>
+  <stopexecutable>%BASE%\nginx.exe</stopexecutable>
+  <stoparguments>-p C:\nginx\ -c conf\nginx.conf -s quit</stoparguments>
+
+  <onfailure action="restart" delay="5 sec"/>
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="none"/>
+
+  <logpath>%BASE%\logs\winsw</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>4</keepFiles>
+  </log>
+</service>

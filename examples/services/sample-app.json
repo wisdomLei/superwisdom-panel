@@ -1,0 +1,38 @@
+{
+  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "schemaVersion": 1,
+  "id": "sample-app",
+  "name": "Sample App",
+  "description": "示例服务的清单描述。",
+  "homepage": "https://sample.atlas.example.com",
+  "icon": "https://sample.atlas.example.com/favicon.svg",
+  "tags": [
+    "photos",
+    "family"
+  ],
+  "version": "1.0.0",
+  "health": "http://127.0.0.1:32683/api/health",
+  "control": {
+    "type": "windows-service",
+    "target": "Atlas.SampleApp",
+    "actions": [
+      "start",
+      "stop",
+      "restart"
+    ]
+  },
+  "management": {
+    "directory": "D:\\sample-app",
+    "logs": {
+      "directory": "logs"
+    },
+    "uninstall": {
+      "mode": "quarantine"
+    }
+  },
+  "runtime": {
+    "port": 32683,
+    "startTimeoutSeconds": 90
+  }
+}
+

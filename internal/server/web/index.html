@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Atlas Console</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/theme.js"></script>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 1 0-2.34 6.66"/>
+      <path d="M20 4v7h-7"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="6.5"/>
+      <path d="m16 16 4.5 4.5"/>
+    </symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24">
+      <path d="M14 4h6v6"/>
+      <path d="m20 4-9 9"/>
+      <path d="M19 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <path d="M8 5.5v13L18.5 12 8 5.5Z"/>
+    </symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24">
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>
+    </symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 1 0-2.34 6.66"/>
+      <path d="M20 4v7h-7"/>
+    </symbol>
+    <symbol id="icon-details" viewBox="0 0 24 24">
+      <path d="M5 7h14M5 12h14M5 17h9"/>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="11" height="11" rx="2"/>
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+    </symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 11v5M12 8h.01"/>
+    </symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24">
+      <path d="M10.3 4.2 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/>
+      <path d="M12 9v4M12 16h.01"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="m5 12 4 4L19 6"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="5" y="10" width="14" height="10" rx="2"/>
+      <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+    </symbol>
+    <symbol id="icon-login" viewBox="0 0 24 24">
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
+      <path d="M10 8l4 4-4 4M14 12H4"/>
+    </symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24">
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/>
+      <path d="m14 8 4 4-4 4M18 12H8"/>
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h4l2 2h6a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-10Z"/>
+    </symbol>
+    <symbol id="icon-log" viewBox="0 0 24 24">
+      <path d="M6 3h8l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/>
+      <path d="M14 3v5h4M8 12h6M8 16h6"/>
+    </symbol>
+    <symbol id="icon-archive" viewBox="0 0 24 24">
+      <rect x="4" y="7" width="16" height="13" rx="2"/>
+      <path d="M3 4h18v3H3zM10 11h4"/>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 3h6l1 4H8l1-4Z"/>
+      <path d="m6 7 1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M10 11v7M14 11v7"/>
+    </symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="icon-drive" viewBox="0 0 24 24">
+      <rect x="3" y="6" width="18" height="12" rx="2"/>
+      <path d="M7 15h.01M11 15h6"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 3 5 6v5c0 4.5 2.8 8.3 7 10 4.2-1.7 7-5.5 7-10V6l-7-3Z"/>
+      <path d="m9 12 2 2 4-4"/>
+    </symbol>
+    <symbol id="icon-system" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="13" rx="2"/>
+      <path d="M8 21h8M12 17v4"/>
+    </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/>
+    </symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6"/>
+    </symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+      <path d="m15 6-6 6 6 6"/>
+    </symbol>
+    <symbol id="icon-server" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="16" height="6" rx="2"/>
+      <rect x="4" y="14" width="16" height="6" rx="2"/>
+      <path d="M8 7h.01M8 17h.01"/>
+    </symbol>
+    <symbol id="icon-rocket" viewBox="0 0 24 24">
+      <path d="M14 5.5c2.8-2.8 5.8-2.5 5.8-2.5s.3 3-2.5 5.8l-6.8 6.8-4.6-4.6L14 5.5Z"/>
+      <path d="m6.5 15.8-2 2M8.2 17.5l-2 2M4 20l1.2-3.2M15 9h.01"/>
+      <path d="M8.8 11.2 5 11l-1.5 2.2 4.2.8M12.8 15.2l.2 3.8 2.2 1.5.8-4.2"/>
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/>
+      <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 4v12M7.5 11.5 12 16l4.5-4.5"/>
+      <path d="M5 18v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/>
+    </symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24">
+      <circle cx="8" cy="15" r="4"/>
+      <path d="m11 12 9-9M16 7l2 2M14 9l2 2"/>
+    </symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24">
+      <path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/>
+      <path d="M4 4v4.6h4.6M12 7.5V12l3 2"/>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"/>
+    </symbol>
+  </svg>
+
+  <a class="skip-link" href="#services-grid">跳到服务列表</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Atlas Console 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
+      <span class="brand-copy">
+        <strong>ATLAS</strong>
+        <small>SERVICE CONSOLE</small>
+      </span>
+    </a>
+    <nav class="topnav" aria-label="主导航">
+      <a href="/contract">接入契约</a>
+      <a href="/api/healthz" target="_blank" rel="noopener">
+        节点状态
+        <svg class="icon icon-inline" aria-hidden="true"><use href="#icon-external"></use></svg>
+      </a>
+      <button id="deployment-button" class="topnav-action" type="button" aria-label="待部署" title="待部署" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-rocket"></use></svg>
+        <span id="deployment-badge" class="nav-badge" hidden>0</span>
+      </button>
+      <button id="retired-button" class="topnav-action" type="button" aria-label="隔离区" title="隔离区" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+        <span id="retired-badge" class="nav-badge" hidden>0</span>
+      </button>
+    </nav>
+    <div class="session-area">
+      <div class="theme-switch" data-theme-switch role="group" aria-label="外观主题"></div>
+      <button id="login-button" class="button button-icon" type="button" aria-label="管理员登录" title="管理员登录">
+        <svg class="icon" aria-hidden="true"><use href="#icon-login"></use></svg>
+      </button>
+      <button id="logout-button" class="button button-icon" type="button" aria-label="退出登录" title="退出登录" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="page-shell dashboard-shell">
+    <section class="dashboard-head">
+      <div class="dashboard-title">
+        <p class="section-kicker">内网服务目录</p>
+        <h1 id="directory-title">服务控制台</h1>
+      </div>
+      <div class="dashboard-actions">
+        <button id="refresh-button" class="button button-icon button-primary" type="button" aria-label="刷新服务状态" title="刷新服务状态">
+          <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+        </button>
+        <a class="button button-secondary" href="/contract/v1/template.zip" download>
+          <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+          下载模板
+        </a>
+      </div>
+    </section>
+
+    <section class="directory" aria-labelledby="directory-title">
+      <div id="control-banner" class="notice notice-info" hidden>
+        <svg class="notice-icon icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+        <div>
+          <strong>当前为只读模式</strong>
+          <p>可以查看和探测服务，但不能启动、停止或卸载服务。</p>
+        </div>
+      </div>
+
+      <div id="error-banner" class="notice notice-error" hidden>
+        <svg class="notice-icon icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>部分清单未能加载</strong>
+          <ul id="error-list"></ul>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <label class="search-box" for="search-input">
+          <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+          <input id="search-input" type="search" placeholder="搜索名称、域名或标签" autocomplete="off">
+        </label>
+        <div class="filter-group" role="group" aria-label="服务筛选">
+          <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">
+            全部
+            <span class="filter-count" data-filter-count="all">0</span>
+          </button>
+          <button class="filter" type="button" data-filter="normal" aria-pressed="false">
+            正常
+            <span class="filter-count" data-filter-count="normal">0</span>
+          </button>
+          <button class="filter" type="button" data-filter="managed" aria-pressed="false">
+            可管理
+            <span class="filter-count" data-filter-count="managed">0</span>
+          </button>
+          <button class="filter" type="button" data-filter="abnormal" aria-pressed="false">
+            异常
+            <span class="filter-count" data-filter-count="abnormal">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="result-note" class="result-note" aria-live="polite">正在加载服务目录…</div>
+      <div id="services-grid" class="services-grid">
+        <article class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line medium"></span>
+        </article>
+        <article class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line medium"></span>
+        </article>
+        <article class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line medium"></span>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>ATLAS CONSOLE <span id="footer-version">v—</span></span>
+    <span>仅限内网访问</span>
+  </footer>
+
+  <dialog id="login-dialog" class="dialog" aria-labelledby="login-title">
+    <form id="login-form" class="dialog-card dialog-narrow" autocomplete="on">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">管理员会话</p>
+          <h2 id="login-title">登录管理</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="login-dialog" aria-label="关闭登录窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <p class="dialog-lead">登录后可执行清单授权的服务操作。</p>
+      <label class="field">
+        <span>用户名</span>
+        <input id="login-username" name="username" type="text" autocomplete="username" required>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="login-dialog">取消</button>
+        <button id="login-submit" class="button button-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#icon-login"></use></svg>
+          验证并登录
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <div class="dialog-card dialog-narrow">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">操作确认</p>
+          <h2 id="confirm-title">确认操作</h2>
+        </div>
+        <button class="button button-icon" type="button" data-confirm-cancel aria-label="关闭确认窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <p id="confirm-message" class="dialog-lead"></p>
+      <p id="confirm-note" class="dialog-note" hidden></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="button button-quiet" type="button">取消</button>
+        <button id="confirm-accept" class="button button-primary" type="button">继续</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="deployment-dialog" class="dialog dialog-wide" aria-labelledby="deployment-title">
+    <section class="dialog-card deployment-console">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">本地构建 · 管理员批准</p>
+          <h2 id="deployment-title">待部署与发布</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="deployment-dialog" aria-label="关闭部署队列">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <p class="dialog-lead">
+        开发机完成本地构建并推送成品包；这里只显示经过校验、等待管理员批准的发布。
+      </p>
+      <div class="deployment-toolbar">
+        <p id="deployment-summary" class="deployment-summary" aria-live="polite">正在读取部署队列…</p>
+        <div class="deployment-toolbar-actions">
+          <div class="segmented-control" role="group" aria-label="部署任务筛选">
+            <button class="filter is-active" type="button" data-deploy-filter="pending" aria-pressed="true">待处理</button>
+            <button class="filter" type="button" data-deploy-filter="all" aria-pressed="false">全部记录</button>
+          </div>
+          <button id="deployment-token-button" class="button button-icon" type="button" aria-label="创建部署令牌" title="创建部署令牌">
+            <svg class="icon" aria-hidden="true"><use href="#icon-key"></use></svg>
+          </button>
+          <button id="deployment-refresh" class="button button-icon" type="button" aria-label="刷新部署队列" title="刷新部署队列">
+            <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div id="deployment-list" class="deployment-list" aria-live="polite"></div>
+      <p class="dialog-footnote">
+        Atlas 只执行固定部署流程，不运行发布包内的脚本。健康检查通过后会自动写入 nginx 入口并重新加载；DNS 记录和证书仍需管理员维护。
+      </p>
+    </section>
+  </dialog>
+
+  <dialog id="deployment-token-dialog" class="dialog" aria-labelledby="deployment-token-title">
+    <section class="dialog-card">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">Agent 凭据</p>
+          <h2 id="deployment-token-title">创建部署令牌</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="deployment-token-dialog" aria-label="关闭部署令牌窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <p class="dialog-lead">
+        首次安装前也要先创建令牌。令牌只允许上传和查询指定服务的发布包，不能启停、卸载或批准部署。
+      </p>
+
+      <div id="deployment-token-error" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>部署令牌没有创建</strong>
+          <p id="deployment-token-error-message"></p>
+        </div>
+      </div>
+
+      <form id="deployment-token-form">
+        <label class="field" for="deployment-token-service-id">
+          <span>服务 ID</span>
+          <input id="deployment-token-service-id" name="serviceId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="例如 sample-app" required>
+        </label>
+        <p class="field-hint">必须与项目 <code>atlas.deploy.json</code> 中的 <code>id</code> 完全一致。</p>
+        <label class="field" for="deployment-token-label">
+          <span>令牌用途（可选）</span>
+          <input id="deployment-token-label" name="label" type="text" maxlength="64" autocomplete="off" placeholder="例如 开发机">
+        </label>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog="deployment-token-dialog">取消</button>
+          <button id="deployment-token-submit" class="button button-primary" type="submit">
+            <svg class="icon" aria-hidden="true"><use href="#icon-key"></use></svg>
+            创建令牌
+          </button>
+        </div>
+      </form>
+      <div id="deployment-token-result" class="deployment-token-result" hidden></div>
+    </section>
+  </dialog>
+
+  <dialog id="deploy-approve-dialog" class="dialog dialog-wide" aria-labelledby="deploy-approve-title">
+    <section class="dialog-card deployment-approve">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">部署审批</p>
+          <h2 id="deploy-approve-title">批准部署</h2>
+          <p id="deploy-approve-subtitle" class="dialog-subtitle"></p>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="deploy-approve-dialog" aria-label="关闭部署审批">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div id="deploy-approve-warning" class="danger-banner" role="note" hidden></div>
+      <div id="deploy-approve-body" class="deployment-approve-body"></div>
+      <div id="deploy-approve-error" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>部署没有被批准</strong>
+          <p id="deploy-approve-error-message"></p>
+        </div>
+      </div>
+      <div class="dialog-actions deployment-approve-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="deploy-approve-dialog">取消</button>
+        <button id="deploy-approve-reject" class="button button-secondary" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+          拒绝发布
+        </button>
+        <button id="deploy-approve-submit" class="button button-primary" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-rocket"></use></svg>
+          批准并开始部署
+        </button>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="detail-dialog" class="drawer-dialog" aria-labelledby="detail-title">
+    <section class="drawer">
+      <header class="drawer-header">
+        <div class="drawer-heading">
+          <p class="dialog-kicker">服务详情</p>
+          <h2 id="detail-title">服务</h2>
+          <p id="detail-subtitle" class="drawer-subtitle"></p>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="detail-dialog" aria-label="关闭服务详情">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div id="detail-body" class="drawer-body"></div>
+    </section>
+  </dialog>
+
+  <dialog id="retired-dialog" class="drawer-dialog" aria-labelledby="retired-title">
+    <section class="drawer">
+      <header class="drawer-header">
+        <div class="drawer-heading">
+          <p class="dialog-kicker">卸载与隔离区</p>
+          <h2 id="retired-title">隔离区</h2>
+          <p id="retired-subtitle" class="drawer-subtitle">查看隔离文件、自动回收和永久删除任务</p>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="retired-dialog" aria-label="关闭隔离区">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+      <div id="retired-body" class="drawer-body" aria-live="polite">
+        <section id="retired-list-view">
+          <div class="retired-toolbar">
+            <div>
+              <h3 class="subsection-title">隔离区记录</h3>
+              <p class="detail-description">卸载后的文件在隔离区保留 7 天，到期自动永久删除；也可以立即手动删除。</p>
+            </div>
+            <label class="visibility-switch">
+              <input id="retired-visibility" type="checkbox" role="switch">
+              <span class="visibility-switch-track" aria-hidden="true">
+                <span class="visibility-switch-thumb"></span>
+              </span>
+              <span>显示隔离记录</span>
+            </label>
+          </div>
+          <div id="retired-active-deletion" class="retired-active-deletion" hidden></div>
+          <div id="retired-error" class="inline-alert" role="alert" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+            <div>
+              <strong>隔离记录不可用</strong>
+              <p id="retired-error-message"></p>
+            </div>
+          </div>
+          <div id="retired-list" class="retired-list"></div>
+        </section>
+        <section id="retired-detail-view" hidden>
+          <button id="retired-back" class="button button-icon retired-back" type="button" aria-label="返回隔离区" title="返回隔离区">
+            <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+          </button>
+          <div id="retired-detail-content" class="retired-detail-content"></div>
+        </section>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="uninstall-dialog" class="dialog dialog-wide" aria-labelledby="uninstall-title">
+    <form id="uninstall-form" class="dialog-card">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">危险操作</p>
+          <h2 id="uninstall-title">卸载服务</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="uninstall-dialog" aria-label="关闭卸载窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="danger-banner" role="note">
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>项目文件会进入隔离区，并在 7 天后自动永久删除</strong>
+          <p>卸载会停止并注销 Windows 服务，再将项目目录移动到同一磁盘的隔离区、归档清单。到期前仍可在隔离区立即永久删除。</p>
+        </div>
+      </div>
+
+      <dl class="detail-list detail-list-compact">
+        <div>
+          <dt>服务</dt>
+          <dd id="uninstall-service-name">—</dd>
+        </div>
+        <div>
+          <dt>项目目录</dt>
+          <dd id="uninstall-directory" class="mono">—</dd>
+        </div>
+        <div>
+          <dt>隔离到</dt>
+          <dd id="uninstall-destination" class="mono">—</dd>
+        </div>
+      </dl>
+
+      <h3 class="subsection-title">执行步骤</h3>
+      <div id="uninstall-steps" class="operation-steps"></div>
+
+      <div id="uninstall-error" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>卸载未完整完成</strong>
+          <p id="uninstall-error-message"></p>
+        </div>
+      </div>
+
+      <label class="field field-confirm" for="uninstall-confirm-id">
+        <span>输入服务 ID <code id="uninstall-expected-id"></code> 以确认操作</span>
+        <input id="uninstall-confirm-id" name="confirmId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="uninstall-dialog">取消</button>
+        <button id="uninstall-submit" class="button button-danger" type="submit" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-archive"></use></svg>
+          <span id="uninstall-submit-label">卸载服务</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="retired-delete-dialog" class="dialog dialog-wide" aria-labelledby="retired-delete-title">
+    <form id="retired-delete-form" class="dialog-card">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">不可撤销操作</p>
+          <h2 id="retired-delete-title">立即永久删除</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="retired-delete-dialog" aria-label="关闭永久删除窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="danger-banner" role="note">
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>隔离目录、归档清单和卸载状态将被永久移除</strong>
+          <p>此操作不能撤销，也不会进入回收站。请先确认项目数据已有其他备份。</p>
+        </div>
+      </div>
+
+      <dl class="detail-list detail-list-compact">
+        <div>
+          <dt>服务</dt>
+          <dd id="retired-delete-service">—</dd>
+        </div>
+        <div>
+          <dt>隔离目录</dt>
+          <dd id="retired-delete-quarantine" class="mono">—</dd>
+        </div>
+        <div>
+          <dt>归档清单</dt>
+          <dd id="retired-delete-archive" class="mono">—</dd>
+        </div>
+      </dl>
+
+      <h3 class="subsection-title">执行步骤</h3>
+      <div id="retired-delete-steps" class="operation-steps"></div>
+
+      <div id="retired-delete-error" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>永久删除未完成</strong>
+          <p id="retired-delete-error-message"></p>
+        </div>
+      </div>
+
+      <label class="field field-confirm" for="retired-delete-confirm-id">
+        <span>输入服务 ID <code id="retired-delete-expected-id"></code> 以确认永久删除</span>
+        <input id="retired-delete-confirm-id" name="confirmId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="retired-delete-dialog">取消</button>
+        <button id="retired-delete-submit" class="button button-danger" type="submit" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+          <span id="retired-delete-submit-label">立即永久删除</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="assertive" aria-atomic="false"></div>
+</body>
+</html>

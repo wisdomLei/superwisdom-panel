@@ -1,0 +1,34 @@
+{
+  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "schemaVersion": 1,
+  "id": "example-service",
+  "name": "Example Service",
+  "description": "Replace this description with a short explanation of the service.",
+  "homepage": "https://example-service.atlas.example.com",
+  "icon": "https://example-service.atlas.example.com/favicon.svg",
+  "tags": [
+    "example",
+    "internal"
+  ],
+  "version": "1.0.0",
+  "health": "http://127.0.0.1:32683/healthz",
+  "control": {
+    "type": "windows-service",
+    "target": "Atlas.ExampleService",
+    "actions": [
+      "start",
+      "stop",
+      "restart"
+    ]
+  },
+  "management": {
+    "directory": "D:\\AtlasApps\\example-service",
+    "logs": {
+      "directory": "logs"
+    }
+  },
+  "runtime": {
+    "port": 32683,
+    "startTimeoutSeconds": 30
+  }
+}

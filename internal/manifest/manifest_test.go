@@ -1,0 +1,393 @@
+package manifest
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+const validManifest = `{
+  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "schemaVersion": 1,
+  "id": "sample-app",
+  "name": "Sample App",
+  "description": "Private family photos",
+  "homepage": "https://sample.atlas.example.com",
+  "icon": "https://sample.atlas.example.com/favicon.svg",
+  "tags": ["Photos", "Family"],
+  "version": "1.2.3",
+  "health": "http://127.0.0.1:32683/api/health",
+  "control": {
+    "type": "windows-service",
+    "target": "Atlas.SampleApp",
+    "actions": ["start", "stop", "restart"]
+  },
+  "runtime": {
+    "port": 32683,
+    "startTimeoutSeconds": 30
+  }
+}`
+
+func TestParseValidManifest(t *testing.T) {
+	item, err := Parse([]byte(validManifest))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if item.ID != "sample-app" {
+		t.Fatalf("ID = %q", item.ID)
+	}
+	if got, want := item.Tags, []string{"photos", "family"}; len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("Tags = %#v, want %#v", got, want)
+	}
+	if item.Control.Type != "windows-service" {
+		t.Fatalf("Control.Type = %q", item.Control.Type)
+	}
+	if !item.HasAction("restart") {
+		t.Fatal("HasAction(restart) = false")
+	}
+	if err := item.ValidateHealthTarget(false); err != nil {
+		t.Fatalf("ValidateHealthTarget() error = %v", err)
+	}
+}
+
+func TestParseDefaultsControlToNone(t *testing.T) {
+	payload := manifestMap(t)
+	delete(payload, "control")
+	item, err := Parse(marshalMap(t, payload))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if item.Control.Type != "none" {
+		t.Fatalf("Control.Type = %q, want none", item.Control.Type)
+	}
+}
+
+func TestParseManagement(t *testing.T) {
+	payload := manifestMap(t)
+	payload["management"] = map[string]any{
+		"directory": `D:\sample-app`,
+		"logs":      map[string]any{"directory": `logs\winsw`},
+		"uninstall": map[string]any{"mode": "quarantine"},
+	}
+	item, err := Parse(marshalMap(t, payload))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if item.Management == nil || item.Management.Directory != `D:\sample-app` {
+		t.Fatalf("Management = %#v", item.Management)
+	}
+	if item.Management.Uninstall == nil || item.Management.Uninstall.Mode != "quarantine" {
+		t.Fatalf("Management.Uninstall = %#v", item.Management.Uninstall)
+	}
+	if item.Management.Logs == nil || item.Management.Logs.Directory != `logs\winsw` {
+		t.Fatalf("Management.Logs = %#v", item.Management.Logs)
+	}
+
+	payload["management"] = map[string]any{"directory": `D:\view-only`}
+	item, err = Parse(marshalMap(t, payload))
+	if err != nil {
+		t.Fatalf("Parse(view-only) error = %v", err)
+	}
+	if item.Management == nil || item.Management.Uninstall != nil {
+		t.Fatalf("view-only Management = %#v", item.Management)
+	}
+}
+
+func TestParseRejectsUnknownFieldsAndTrailingValues(t *testing.T) {
+	payload := manifestMap(t)
+	payload["unexpected"] = true
+	if _, err := Parse(marshalMap(t, payload)); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("unknown field error = %v", err)
+	}
+
+	if _, err := Parse([]byte(validManifest + `{}`)); err == nil || !strings.Contains(err.Error(), "trailing") {
+		t.Fatalf("trailing value error = %v", err)
+	}
+}
+
+func TestParseValidationErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		change  func(map[string]any)
+		wantErr string
+	}{
+		{
+			name: "wrong schema version",
+			change: func(payload map[string]any) {
+				payload["schemaVersion"] = 2
+			},
+			wantErr: "schemaVersion",
+		},
+		{
+			name: "invalid id",
+			change: func(payload map[string]any) {
+				payload["id"] = "Family_Album"
+			},
+			wantErr: "id",
+		},
+		{
+			name: "missing name",
+			change: func(payload map[string]any) {
+				payload["name"] = " "
+			},
+			wantErr: "name",
+		},
+		{
+			name: "description too long",
+			change: func(payload map[string]any) {
+				payload["description"] = strings.Repeat("a", 281)
+			},
+			wantErr: "description",
+		},
+		{
+			name: "version too long",
+			change: func(payload map[string]any) {
+				payload["version"] = strings.Repeat("v", 65)
+			},
+			wantErr: "version",
+		},
+		{
+			name: "homepage credentials",
+			change: func(payload map[string]any) {
+				payload["homepage"] = "https://user" + ":pass" + "@example.test"
+			},
+			wantErr: "credentials",
+		},
+		{
+			name: "remote plain http icon",
+			change: func(payload map[string]any) {
+				payload["icon"] = "http://example.test/icon.svg"
+			},
+			wantErr: "must use https",
+		},
+		{
+			name: "duplicate normalized tag",
+			change: func(payload map[string]any) {
+				payload["tags"] = []any{"Photos", "photos"}
+			},
+			wantErr: "duplicate tag",
+		},
+		{
+			name: "control none with target",
+			change: func(payload map[string]any) {
+				payload["control"] = map[string]any{"type": "none", "target": "Atlas.SampleApp"}
+			},
+			wantErr: "control.target",
+		},
+		{
+			name: "unregistered control type",
+			change: func(payload map[string]any) {
+				payload["control"] = map[string]any{"type": "docker"}
+			},
+			wantErr: "control.type",
+		},
+		{
+			name: "service outside atlas namespace",
+			change: func(payload map[string]any) {
+				payload["control"] = map[string]any{
+					"type":    "windows-service",
+					"target":  "SampleApp",
+					"actions": []any{"start"},
+				}
+			},
+			wantErr: "Atlas.*",
+		},
+		{
+			name: "unsupported action",
+			change: func(payload map[string]any) {
+				payload["control"] = map[string]any{
+					"type":    "windows-service",
+					"target":  "Atlas.SampleApp",
+					"actions": []any{"explode"},
+				}
+			},
+			wantErr: "control.actions[0]",
+		},
+		{
+			name: "invalid runtime port",
+			change: func(payload map[string]any) {
+				payload["runtime"] = map[string]any{"port": 70000}
+			},
+			wantErr: "runtime.port",
+		},
+		{
+			name: "invalid start timeout",
+			change: func(payload map[string]any) {
+				payload["runtime"] = map[string]any{"startTimeoutSeconds": 601}
+			},
+			wantErr: "runtime.startTimeoutSeconds",
+		},
+		{
+			name: "management requires windows service control",
+			change: func(payload map[string]any) {
+				payload["control"] = map[string]any{"type": "none"}
+				payload["management"] = map[string]any{"directory": `D:\sample-app`}
+			},
+			wantErr: "management",
+		},
+		{
+			name: "management relative directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{"directory": `sample-app`}
+			},
+			wantErr: "absolute",
+		},
+		{
+			name: "management UNC directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{"directory": `\\server\share\sample-app`}
+			},
+			wantErr: "UNC",
+		},
+		{
+			name: "management device directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{"directory": `\\?\D:\sample-app`}
+			},
+			wantErr: "device",
+		},
+		{
+			name: "management volume root",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{"directory": `D:\`}
+			},
+			wantErr: "volume root",
+		},
+		{
+			name: "management unsupported uninstall mode",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"uninstall": map[string]any{"mode": "delete"},
+				}
+			},
+			wantErr: "management.uninstall.mode",
+		},
+		{
+			name: "management logs absolute directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `D:\sample-app\logs`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs UNC directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `\\server\share\logs`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs device directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `\\?\D:\logs`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs drive relative",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `C:logs`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs parent traversal",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `logs\..\secrets`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs alternate data stream",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": `logs\app.log:secret`},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+		{
+			name: "management logs empty directory",
+			change: func(payload map[string]any) {
+				payload["management"] = map[string]any{
+					"directory": `D:\sample-app`,
+					"logs":      map[string]any{"directory": " "},
+				}
+			},
+			wantErr: "management.logs.directory",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			payload := manifestMap(t)
+			test.change(payload)
+			_, err := Parse(marshalMap(t, payload))
+			if err == nil {
+				t.Fatal("Parse() error = nil")
+			}
+			if !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("Parse() error = %q, want substring %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateHealthTarget(t *testing.T) {
+	tests := []struct {
+		name        string
+		health      string
+		allowRemote bool
+		wantErr     bool
+	}{
+		{name: "loopback", health: "http://127.0.0.1:8000/health"},
+		{name: "localhost ipv6", health: "http://[::1]:8000/health"},
+		{name: "private disabled", health: "http://10.0.0.20:8000/health", wantErr: true},
+		{name: "private enabled", health: "http://10.0.0.20:8000/health", allowRemote: true},
+		{name: "public enabled", health: "http://203.0.113.4/health", allowRemote: true, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			item := Manifest{Health: test.health}
+			err := item.ValidateHealthTarget(test.allowRemote)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("ValidateHealthTarget() error = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func manifestMap(t *testing.T) map[string]any {
+	t.Helper()
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(validManifest), &payload); err != nil {
+		t.Fatalf("unmarshal fixture: %v", err)
+	}
+	return payload
+}
+
+func marshalMap(t *testing.T, payload map[string]any) []byte {
+	t.Helper()
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal fixture: %v", err)
+	}
+	return data
+}

@@ -1,0 +1,8 @@
+bin/
+dist/
+data/
+*.log
+*.exe
+.gocache/
+.tmp/
+.junction-test/

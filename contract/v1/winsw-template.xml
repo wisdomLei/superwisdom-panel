@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Atlas Console L3 service template.
+  Copy this file next to WinSW.exe, rename the id to an Atlas.* name,
+  and point <executable> at your application. Install with:
+    winsw.exe install
+  Never use this template to wrap a shell that accepts arbitrary commands.
+-->
+<service>
+  <id>Atlas.ExampleService</id>
+  <name>Atlas Example Service</name>
+  <description>An internal service registered in Atlas Console.</description>
+
+  <executable>%BASE%\service.exe</executable>
+  <arguments></arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <!-- Stable log directory exposed to the application. Atlas-managed
+       deployments inject this automatically; do not hand-edit generated configs. -->
+  <env name="ATLAS_LOG_DIR" value="%BASE%\..\logs"/>
+
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <stoptimeout>15 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="none"/>
+
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

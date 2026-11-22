@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  将本文件复制为 atlas-console-service.xml，与 atlas-console-service.exe
+  （由 winsw.exe 重命名而来）放在同一目录。
+
+  先确认 C:\ProgramData\Atlas\secrets\admin-password.txt 存在，且只允许
+  SYSTEM 和管理员读取。不要在这个 XML 里明文写密码。
+
+  安装：
+    .\atlas-console-service.exe install
+    .\atlas-console-service.exe start
+-->
+<service>
+  <id>Atlas.Console</id>
+  <name>Atlas Console</name>
+  <description>Atlas internal service catalogue and Windows SCM control panel.</description>
+
+  <executable>%BASE%\atlas-console.exe</executable>
+  <arguments>-listen 127.0.0.1:32684 -services-dir "C:\ProgramData\Atlas\services.d" -control -admin-user admin -admin-password-file "C:\ProgramData\Atlas\secrets\admin-password.txt" -audit "C:\ProgramData\Atlas\audit\actions.jsonl" -managed-roots D:\ -protected-services Atlas.Console,Atlas.Nginx -uninstall-state-dir "C:\ProgramData\Atlas\state\uninstall.d" -retired-dir "C:\ProgramData\Atlas\retired.d" -retired-delete-state-dir "C:\ProgramData\Atlas\state\retired-delete.d" -deploy-root "D:\AtlasApps" -winsw-exe "C:\ProgramData\Atlas\console\atlas-console-service.exe" -deploy-state-dir "C:\ProgramData\Atlas\state\deploy.d"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <stoptimeout>15 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="none"/>
+
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>
+

@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.example.com/contract/v1/atlas.deploy.schema.json",
+  "title": "Atlas Local Push Deployment v1",
+  "description": "Build and packaging contract read by atlasctl on the development machine. Uploaded release.json files are sanitized and do not contain build.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "id",
+    "version",
+    "name",
+    "health",
+    "package",
+    "service"
+  ],
+  "properties": {
+    "contract": {
+      "const": "atlas-deploy/v1"
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "icon": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      }
+    },
+    "health": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::[0-9]+)?(?:/|$)",
+      "description": "Must be a loopback HTTP(S) endpoint that returns success without authentication."
+    },
+    "build": {
+      "$ref": "#/$defs/build"
+    },
+    "package": {
+      "$ref": "#/$defs/package"
+    },
+    "service": {
+      "$ref": "#/$defs/service"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    },
+    "backup": {
+      "$ref": "#/$defs/backup"
+    },
+    "ingress": {
+      "$ref": "#/$defs/ingress"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "required": [
+            "ingress"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "homepage"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ],
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "Relative project directory where the build command runs.",
+          "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).*$"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "include"
+      ],
+      "properties": {
+        "include": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relative file or directory glob. Absolute paths and parent traversal are rejected."
+          }
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "entrypoint"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^Atlas\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative path to the service executable inside the package.",
+          "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "Relative working directory inside the package.",
+          "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).*$"
+        },
+        "environment": {
+          "type": "object",
+          "description": "Optional process environment variables persisted in the generated WinSW configuration. Keep secrets in an external config file referenced by one of these variables instead of storing them here.",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Must not contain NUL, CR, LF, or other control characters."
+          },
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          }
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Must not contain absolute paths, parent traversal, NUL, CR, or LF."
+          }
+        },
+        "startTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "directories": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relative persistent data directory. app, releases, service, config, logs, and backups are reserved.",
+            "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "copy"
+          ],
+          "default": "none"
+        },
+        "keep": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "none"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "keep"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host",
+        "upstream"
+      ],
+      "properties": {
+        "host": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+        },
+        "upstream": {
+          "type": "string",
+          "pattern": "^127\\.0\\.0\\.1:[0-9]{1,5}$"
+        }
+      }
+    }
+  }
+}
