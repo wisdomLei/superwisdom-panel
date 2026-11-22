@@ -4,6 +4,7 @@ package management
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,6 +41,10 @@ func pathHasReparsePoint(path string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func isLogFileBusy(err error) bool {
+	return errors.Is(err, fs.ErrPermission)
 }
 
 func secureDirectory(path string) error {

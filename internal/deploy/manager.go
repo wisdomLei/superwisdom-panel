@@ -68,10 +68,11 @@ type Manager struct {
 	now              func() time.Time
 	availableDisk    func(string) (uint64, error)
 
-	mu       sync.Mutex
-	jobs     map[string]*jobRecord
-	tokens   []tokenRecord
-	activeID string
+	mu        sync.Mutex
+	jobs      map[string]*jobRecord
+	tokens    []tokenRecord
+	activeID  string
+	cleanupMu sync.Mutex
 
 	onInvalidate   func()
 	runCommand     func(context.Context, string, string, ...string) ([]byte, error)
@@ -79,6 +80,12 @@ type Manager struct {
 	movePath       func(string, string) error
 	moveRetryDelay time.Duration
 	writeManifest  func(string, []byte, bool) error
+
+	// stopAppProcesses terminates processes that still run from the app
+	// directory after the Windows service reports itself stopped. WinSW only
+	// stops the process it started; grandchildren (for example a core process
+	// spawned by the app) may survive and keep the directory locked.
+	stopAppProcesses func(installRoot string, grace, wait time.Duration) (int, error)
 }
 
 func New(options Options) (*Manager, error) {
@@ -192,6 +199,7 @@ func New(options Options) (*Manager, error) {
 		movePath:         os.Rename,
 		moveRetryDelay:   500 * time.Millisecond,
 		writeManifest:    writeManifestAtomic,
+		stopAppProcesses: stopProcessesUnderApp,
 	}
 	manager.jobs, err = loadJobs(manager.jobsPath)
 	if err != nil {

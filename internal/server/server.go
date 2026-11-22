@@ -119,6 +119,8 @@ func New(options Options) (*Server, error) {
 	mux.HandleFunc("POST /api/services/{id}/actions/{action}", server.serviceAction)
 	mux.HandleFunc("GET /api/services/{id}/management", server.serviceManagement)
 	mux.HandleFunc("GET /api/services/{id}/logs", server.serviceLogs)
+	mux.HandleFunc("GET /api/services/{id}/cleanup", server.cleanupPreview)
+	mux.HandleFunc("POST /api/services/{id}/cleanup", server.cleanupApply)
 	mux.HandleFunc("POST /api/services/{id}/uninstall", server.uninstallService)
 	mux.HandleFunc("GET /api/retired-services", server.listRetiredServices)
 	mux.HandleFunc("GET /api/retired-services/{key}", server.retiredService)
@@ -560,8 +562,11 @@ func (s *Server) writeManagementError(writer http.ResponseWriter, request *http.
 		status = http.StatusBadRequest
 	case "stale_snapshot", "operation_conflict", "uninstall_unavailable",
 		"uninstall_failed", "archive_failed", "uninstall_rolled_back", "needs_attention",
-		"retired_delete_conflict", "retired_delete_unavailable", "unsafe_retired_path":
+		"retired_delete_conflict", "retired_delete_unavailable", "unsafe_retired_path",
+		"cleanup_blocked":
 		status = http.StatusConflict
+	case "cleanup_unavailable":
+		status = http.StatusServiceUnavailable
 	case "unsafe_directory":
 		status = http.StatusConflict
 	}

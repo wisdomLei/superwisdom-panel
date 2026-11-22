@@ -1,7 +1,7 @@
 # Atlas 部署速查
 
 本文件用于离线准备和排错。实际字段、枚举和限制以线上
-`/contract/v1/atlas.deploy.schema.json` 为准。最后核对：契约 `1.9.0`。
+`/contract/v1/atlas.deploy.schema.json` 为准。最后核对：契约 `1.10.0`。
 
 ## 线上来源
 

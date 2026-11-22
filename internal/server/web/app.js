@@ -69,6 +69,12 @@ const state = {
   uninstallOperation: null,
   uninstallRunning: false,
   uninstallBlocked: false,
+  cleanupContext: null,
+  cleanupPreview: null,
+  cleanupView: { status: "idle", error: "" },
+  cleanupRequest: 0,
+  cleanupRunning: false,
+  cleanupResult: null,
   deployments: [],
   deploymentsView: { status: "idle", error: "" },
   deploymentFilter: "pending",
@@ -179,6 +185,28 @@ const elements = {
   uninstallExpectedID: document.querySelector("#uninstall-expected-id"),
   uninstallConfirmID: document.querySelector("#uninstall-confirm-id"),
   uninstallSubmit: document.querySelector("#uninstall-submit"),
+  cleanupDialog: document.querySelector("#cleanup-dialog"),
+  cleanupForm: document.querySelector("#cleanup-form"),
+  cleanupServiceName: document.querySelector("#cleanup-service-name"),
+  cleanupTarget: document.querySelector("#cleanup-target"),
+  cleanupBlocked: document.querySelector("#cleanup-blocked"),
+  cleanupBlockedReasons: document.querySelector("#cleanup-blocked-reasons"),
+  cleanupFailedJobs: document.querySelector("#cleanup-failed-jobs"),
+  cleanupFailedJobsSummary: document.querySelector("#cleanup-failed-jobs-summary"),
+  cleanupFailedJobsList: document.querySelector("#cleanup-failed-jobs-list"),
+  cleanupLogs: document.querySelector("#cleanup-logs"),
+  cleanupLogsSummary: document.querySelector("#cleanup-logs-summary"),
+  cleanupLogsList: document.querySelector("#cleanup-logs-list"),
+  cleanupBackups: document.querySelector("#cleanup-backups"),
+  cleanupBackupsSummary: document.querySelector("#cleanup-backups-summary"),
+  cleanupBackupsList: document.querySelector("#cleanup-backups-list"),
+  cleanupBackupKeep: document.querySelector("#cleanup-backup-keep"),
+  cleanupError: document.querySelector("#cleanup-error"),
+  cleanupErrorMessage: document.querySelector("#cleanup-error-message"),
+  cleanupResultPanel: document.querySelector("#cleanup-result"),
+  cleanupExpectedID: document.querySelector("#cleanup-expected-id"),
+  cleanupConfirmID: document.querySelector("#cleanup-confirm-id"),
+  cleanupSubmit: document.querySelector("#cleanup-submit"),
   refreshButton: document.querySelector("#refresh-button"),
   searchInput: document.querySelector("#search-input"),
   filters: Array.from(document.querySelectorAll("[data-filter]")),
@@ -1542,7 +1570,12 @@ function deploymentCard(job) {
     );
     card.append(expired);
   } else if (job.warning && !["approved", "running"].includes(job.status)) {
-    card.append(createElement("p", "deployment-inline-note", job.warning));
+    const note = createElement("p", "deployment-inline-note");
+    note.append(
+      icon("info", "icon icon-small"),
+      document.createTextNode(`提示：${job.warning}`),
+    );
+    card.append(note);
   }
   if (job.error && !job.packageExpired) {
     card.append(createElement("p", "deployment-inline-error", job.error));
@@ -3272,6 +3305,35 @@ function managementContent(info) {
   return section;
 }
 
+function cleanupSection(service, info) {
+  const section = createElement("section", "danger-zone");
+  const heading = createElement("div", "danger-heading");
+  const copy = createElement("div");
+  copy.append(
+    createElement("h3", "", "清理维护数据"),
+    createElement(
+      "p",
+      "",
+      "清除部署失败记录、清空日志内容、永久删除旧备份和回滚快照；不会删除当前程序、数据目录或 _retained 归档。",
+    ),
+  );
+  heading.append(icon("trash"), copy);
+  section.append(heading);
+
+  if (info.protected) {
+    const note = createElement("ul", "danger-reasons");
+    note.append(createElement("li", "", "该服务受保护，面板不会执行清理。"));
+    section.append(note);
+  }
+
+  const button = createElement("button", "button button-danger");
+  button.type = "button";
+  button.append(icon("trash"), document.createTextNode("清理维护数据"));
+  button.addEventListener("click", () => openCleanup(service, info));
+  section.append(button);
+  return section;
+}
+
 function dangerZone(service, info) {
   const section = createElement("section", "danger-zone");
   const heading = createElement("div", "danger-heading");
@@ -3718,6 +3780,15 @@ function renderDetail() {
     elements.detailBody.append(operationSection);
   }
 
+  if (
+    state.session?.authenticated &&
+    state.session?.deployEnabled &&
+    state.detailInfo &&
+    service.control?.managed
+  ) {
+    elements.detailBody.append(cleanupSection(service, state.detailInfo));
+  }
+
   if (state.session?.authenticated && state.detailInfo && service.control?.managed) {
     elements.detailBody.append(dangerZone(service, state.detailInfo));
   }
@@ -4012,6 +4083,369 @@ async function submitUninstall(event) {
   }
 }
 
+function openCleanup(service, info) {
+  state.cleanupContext = { service, info };
+  state.cleanupPreview = null;
+  state.cleanupView = { status: "loading", error: "" };
+  state.cleanupRequest += 1;
+  state.cleanupRunning = false;
+  state.cleanupResult = null;
+  elements.cleanupServiceName.textContent = `${service.name}（${service.id}）`;
+  elements.cleanupTarget.textContent = info.target || "—";
+  elements.cleanupExpectedID.textContent = service.id;
+  elements.cleanupConfirmID.value = "";
+  elements.cleanupConfirmID.disabled = false;
+  elements.cleanupBackupKeep.disabled = false;
+  elements.cleanupBackupKeep.value = "2";
+  elements.cleanupBlocked.hidden = true;
+  elements.cleanupBlockedReasons.textContent = "";
+  elements.cleanupError.hidden = true;
+  elements.cleanupErrorMessage.textContent = "";
+  elements.cleanupResultPanel.hidden = true;
+  elements.cleanupResultPanel.replaceChildren();
+  elements.cleanupFailedJobs.checked = true;
+  elements.cleanupLogs.checked = true;
+  elements.cleanupBackups.checked = true;
+  elements.cleanupFailedJobsSummary.textContent = "正在读取…";
+  elements.cleanupLogsSummary.textContent = "正在读取…";
+  elements.cleanupBackupsSummary.textContent = "正在读取…";
+  elements.cleanupFailedJobsList.replaceChildren();
+  elements.cleanupLogsList.replaceChildren();
+  elements.cleanupBackupsList.replaceChildren();
+  setButtonContent(elements.cleanupSubmit, "trash", "清理所选数据");
+  syncCleanupSubmit();
+  elements.cleanupDialog.showModal();
+  loadCleanupPreview();
+}
+
+function cleanupBackupKeep() {
+  const value = Number.parseInt(elements.cleanupBackupKeep.value, 10);
+  if (!Number.isFinite(value)) {
+    return 2;
+  }
+  return Math.min(10, Math.max(1, value));
+}
+
+async function loadCleanupPreview() {
+  const context = state.cleanupContext;
+  if (!context) {
+    return;
+  }
+  const keep = cleanupBackupKeep();
+  const releaseJobRefs = elements.cleanupFailedJobs.checked ? 1 : 0;
+  const requestID = ++state.cleanupRequest;
+  state.cleanupView = { status: "loading", error: "" };
+  state.cleanupPreview = null;
+  syncCleanupSubmit();
+  try {
+    const preview = await api(
+      `/api/services/${encodeURIComponent(context.service.id)}/cleanup?backupKeep=${keep}&releaseJobRefs=${releaseJobRefs}`,
+    );
+    if (requestID !== state.cleanupRequest || !state.cleanupContext) {
+      return;
+    }
+    state.cleanupPreview = preview;
+    state.cleanupView = { status: "ready", error: "" };
+    renderCleanupPreview();
+  } catch (error) {
+    if (requestID !== state.cleanupRequest) {
+      return;
+    }
+    state.cleanupView = { status: "error", error: error.message || "读取清理预览失败" };
+    elements.cleanupFailedJobsSummary.textContent = "读取失败";
+    elements.cleanupLogsSummary.textContent = "读取失败";
+    elements.cleanupBackupsSummary.textContent = "读取失败";
+    elements.cleanupErrorMessage.textContent = state.cleanupView.error;
+    elements.cleanupError.hidden = false;
+    if (error.status === 401) {
+      closeDialog("cleanup-dialog");
+      closeDialog("detail-dialog");
+      await loadSession().catch(() => {});
+      render();
+      openLogin();
+      return;
+    }
+    toast(state.cleanupView.error, "error");
+  } finally {
+    if (requestID === state.cleanupRequest) {
+      syncCleanupSubmit();
+    }
+  }
+}
+
+function renderCleanupPreview() {
+  const preview = state.cleanupPreview;
+  if (!preview) {
+    return;
+  }
+  elements.cleanupBlocked.hidden = !preview.blocked;
+  elements.cleanupBlockedReasons.textContent = preview.blocked
+    ? (preview.reasons || []).join("；")
+    : "";
+  if (preview.blocked) {
+    for (const checkbox of [
+      elements.cleanupFailedJobs,
+      elements.cleanupLogs,
+      elements.cleanupBackups,
+    ]) {
+      checkbox.checked = false;
+      checkbox.disabled = true;
+    }
+    elements.cleanupBackupKeep.disabled = true;
+    syncCleanupSubmit();
+    return;
+  }
+
+  const failed = preview.failedJobs || { count: 0, bytes: 0, jobs: [] };
+  const logs = preview.logs || { declared: false, files: [], totalBytes: 0 };
+  const backups = preview.backups || { applicable: false, entries: [] };
+
+  elements.cleanupFailedJobsSummary.textContent =
+    failed.count > 0
+      ? `${failed.count} 条记录 · ${formatBytes(failed.bytes || 0)}`
+      : "没有可删除的失败记录";
+  elements.cleanupFailedJobs.disabled = failed.count === 0;
+  if (failed.count === 0) {
+    elements.cleanupFailedJobs.checked = false;
+  }
+  elements.cleanupFailedJobsList.replaceChildren(
+    ...(failed.jobs || []).slice(0, 20).map((job) =>
+      createElement(
+        "li",
+        "",
+        `${job.id} · v${job.version} · ${deploymentStatus({ status: job.status }).label}`,
+      ),
+    ),
+  );
+
+  if (!logs.declared) {
+    elements.cleanupLogsSummary.textContent = "该服务未声明日志目录";
+    elements.cleanupLogs.disabled = true;
+    elements.cleanupLogs.checked = false;
+  } else {
+    elements.cleanupLogsSummary.textContent =
+      logs.files?.length > 0
+        ? `${logs.files.length} 个文件 · ${formatBytes(logs.totalBytes || 0)}`
+        : "没有可清空的日志文件";
+    elements.cleanupLogs.disabled = !(logs.files?.length > 0);
+    if (!(logs.files?.length > 0)) {
+      elements.cleanupLogs.checked = false;
+    }
+  }
+  elements.cleanupLogsList.replaceChildren(
+    ...(logs.files || []).slice(0, 30).map((file) =>
+      createElement("li", "", `${file.path} · ${formatBytes(file.size || 0)}`),
+    ),
+  );
+
+  if (!backups.applicable) {
+    elements.cleanupBackupsSummary.textContent = backups.reason || "备份目录不可用";
+    elements.cleanupBackups.disabled = true;
+    elements.cleanupBackups.checked = false;
+  } else {
+    const excluded = (backups.entries || []).filter((entry) => !entry.eligible).length;
+    elements.cleanupBackupsSummary.textContent =
+      backups.eligibleCount > 0
+        ? `${backups.eligibleCount} 个可删除 · ${formatBytes(backups.eligibleBytes || 0)}${excluded > 0 ? `；${excluded} 个保留或受保护` : ""}`
+        : `没有可删除的旧备份${excluded > 0 ? `；${excluded} 个保留或受保护` : ""}`;
+    elements.cleanupBackups.disabled = backups.eligibleCount === 0;
+    if (backups.eligibleCount === 0) {
+      elements.cleanupBackups.checked = false;
+    }
+  }
+  elements.cleanupBackupsList.replaceChildren(
+    ...(backups.entries || []).slice(0, 30).map((entry) => {
+      const reason = entry.eligible ? "" : ` · ${cleanupBackupReason(entry.reason)}`;
+      return createElement(
+        "li",
+        entry.eligible ? "" : "is-excluded",
+        `${entry.name} · ${entry.kind === "rollback" ? "回滚快照" : "普通备份"} · ${formatBytes(entry.bytes || 0)}${reason}`,
+      );
+    }),
+  );
+  elements.cleanupBackupKeep.disabled = false;
+  if (document.activeElement !== elements.cleanupBackupKeep) {
+    elements.cleanupBackupKeep.value = String(preview.backupKeep || 2);
+  }
+  syncCleanupSubmit();
+}
+
+function cleanupBackupReason(reason) {
+  switch (reason) {
+    case "keep":
+      return "保留";
+    case "referenced":
+      return "被任务引用";
+    case "reparse":
+      return "重解析点";
+    case "unreadable":
+      return "无法读取";
+    default:
+      return reason || "不可删除";
+  }
+}
+
+function cleanupSelectedOperations() {
+  const operations = [];
+  if (elements.cleanupFailedJobs.checked) operations.push("failed-jobs");
+  if (elements.cleanupBackups.checked) operations.push("backups");
+  if (elements.cleanupLogs.checked) operations.push("logs");
+  return operations;
+}
+
+function syncCleanupSubmit() {
+  const context = state.cleanupContext;
+  if (!context) {
+    elements.cleanupSubmit.disabled = true;
+    return;
+  }
+  const ready = state.cleanupView.status === "ready" && state.cleanupPreview && !state.cleanupPreview.blocked;
+  const typed = elements.cleanupConfirmID.value === context.service.id;
+  elements.cleanupSubmit.disabled =
+    state.cleanupRunning || !ready || !typed || cleanupSelectedOperations().length === 0;
+}
+
+function setCleanupBusy(busy) {
+  state.cleanupRunning = busy;
+  elements.cleanupConfirmID.disabled = busy;
+  elements.cleanupBackupKeep.disabled = busy;
+  for (const checkbox of [
+    elements.cleanupFailedJobs,
+    elements.cleanupLogs,
+    elements.cleanupBackups,
+  ]) {
+    checkbox.disabled = busy;
+  }
+  for (const closer of elements.cleanupDialog.querySelectorAll("[data-close-dialog]")) {
+    closer.disabled = busy;
+  }
+  if (busy) {
+    elements.cleanupSubmit.disabled = true;
+    setButtonContent(elements.cleanupSubmit, "spinner", "正在清理…");
+  } else {
+    setButtonContent(elements.cleanupSubmit, "trash", "清理所选数据");
+    if (state.cleanupPreview) {
+      renderCleanupPreview();
+    } else {
+      syncCleanupSubmit();
+    }
+  }
+}
+
+async function submitCleanup(event) {
+  event.preventDefault();
+  const context = state.cleanupContext;
+  if (!context || state.cleanupRunning) {
+    return;
+  }
+  if (elements.cleanupConfirmID.value !== context.service.id) {
+    return;
+  }
+  const operations = cleanupSelectedOperations();
+  if (operations.length === 0) {
+    return;
+  }
+
+  setCleanupBusy(true);
+  elements.cleanupError.hidden = true;
+  try {
+    const result = await api(`/api/services/${encodeURIComponent(context.service.id)}/cleanup`, {
+      method: "POST",
+      body: {
+        confirmId: elements.cleanupConfirmID.value,
+        backupKeep: cleanupBackupKeep(),
+        operations,
+      },
+    });
+    state.cleanupResult = result;
+    renderCleanupResult(result);
+    toast(result.message || "清理完成", result.state === "partial" ? "error" : "success");
+    if (state.detailService) {
+      await loadManagementInfo(context.service, state.detailToken);
+      if (state.session?.deployEnabled) {
+        await loadServiceDeployments(context.service, state.detailToken);
+      }
+      if (state.detailInfo?.logs?.declared) {
+        loadDetailLogs().catch(() => {});
+      }
+    }
+    await loadCleanupPreview();
+  } catch (error) {
+    elements.cleanupErrorMessage.textContent = error.message || "清理请求失败";
+    elements.cleanupError.hidden = false;
+    if (error.status === 401) {
+      closeDialog("cleanup-dialog");
+      closeDialog("detail-dialog");
+      await loadSession().catch(() => {});
+      render();
+      openLogin();
+    } else {
+      toast(error.message || "清理未完成", "error");
+      if (error.status === 409) {
+        await loadCleanupPreview();
+      }
+    }
+  } finally {
+    setCleanupBusy(false);
+  }
+}
+
+function renderCleanupResult(result) {
+  const panel = elements.cleanupResultPanel;
+  panel.replaceChildren();
+  const title = createElement(
+    "h3",
+    "subsection-title",
+    result.state === "succeeded" ? "清理完成" : result.state === "partial" ? "部分清理完成" : "清理未完成",
+  );
+  panel.append(title, createElement("p", "", result.message || ""));
+  const addList = (heading, items) => {
+    if (!items || items.length === 0) return;
+    panel.append(createElement("h4", "cleanup-result-heading", heading));
+    const list = createElement("ul", "cleanup-list");
+    list.append(...items.map((item) => createElement("li", "", item)));
+    panel.append(list);
+  };
+  if (result.failedJobs) {
+    panel.append(
+      createElement(
+        "p",
+        "",
+        `失败记录：已删除 ${result.failedJobs.deleted} 条，包文件 ${result.failedJobs.packagesDeleted} 个。`,
+      ),
+    );
+    addList("包文件未能删除", result.failedJobs.packageErrors || []);
+  }
+  if (result.logs) {
+    panel.append(
+      createElement(
+        "p",
+        "",
+        `日志：已清空 ${result.logs.cleared} 个文件，释放 ${formatBytes(result.logs.bytesFreed || 0)}。`,
+      ),
+    );
+    addList(
+      "日志文件被占用或未完成",
+      [
+        ...(result.logs.skipped || []).map((item) => `${item.path}（${item.reason === "locked" ? "被占用" : item.reason}）`),
+        ...(result.logs.failed || []).map((item) => `${item.path}（${item.error || "失败"}）`),
+        ...(result.logs.missing || []).map((path) => `${path}（已不存在）`),
+      ],
+    );
+  }
+  if (result.backups) {
+    panel.append(
+      createElement(
+        "p",
+        "",
+        `备份：已永久删除 ${result.backups.deleted} 个目录，释放 ${formatBytes(result.backups.bytesFreed || 0)}。`,
+      ),
+    );
+    addList("备份未能删除", result.backups.failed || []);
+  }
+  panel.hidden = false;
+}
+
 function toast(message, type = "success") {
   const item = createElement("div", `toast is-${type}`);
   item.setAttribute("role", type === "error" ? "alert" : "status");
@@ -4077,6 +4511,19 @@ function wireEvents() {
   elements.loginForm.addEventListener("submit", submitLogin);
   elements.uninstallForm.addEventListener("submit", submitUninstall);
   elements.uninstallConfirmID.addEventListener("input", syncUninstallSubmit);
+  elements.cleanupForm.addEventListener("submit", submitCleanup);
+  elements.cleanupConfirmID.addEventListener("input", syncCleanupSubmit);
+  elements.cleanupFailedJobs.addEventListener("change", () => {
+    loadCleanupPreview();
+  });
+  elements.cleanupLogs.addEventListener("change", syncCleanupSubmit);
+  elements.cleanupBackups.addEventListener("change", syncCleanupSubmit);
+  elements.cleanupBackupKeep.addEventListener(
+    "input",
+    debounce(() => {
+      loadCleanupPreview();
+    }, 300),
+  );
 
   for (const filter of elements.deploymentFilters) {
     filter.addEventListener("click", () => {
@@ -4113,6 +4560,9 @@ function wireEvents() {
       if (state.retiredDeleteRunning && closer.closest("#retired-delete-dialog")) {
         return;
       }
+      if (state.cleanupRunning && closer.closest("#cleanup-dialog")) {
+        return;
+      }
       closeDialog(closer.dataset.closeDialog);
     });
   }
@@ -4134,6 +4584,16 @@ function wireEvents() {
   });
   elements.uninstallDialog.addEventListener("cancel", (event) => {
     if (state.uninstallRunning) {
+      event.preventDefault();
+    }
+  });
+  elements.cleanupDialog.addEventListener("click", (event) => {
+    if (event.target === elements.cleanupDialog && !state.cleanupRunning) {
+      closeDialog("cleanup-dialog");
+    }
+  });
+  elements.cleanupDialog.addEventListener("cancel", (event) => {
+    if (state.cleanupRunning) {
       event.preventDefault();
     }
   });
@@ -4174,6 +4634,9 @@ function wireEvents() {
   });
 
   elements.detailDialog.addEventListener("close", () => {
+    if (!state.cleanupRunning) {
+      closeDialog("cleanup-dialog");
+    }
     clearDetailSizePolling();
     resetDetailLogs();
     const trigger = state.detailTrigger;
@@ -4199,6 +4662,14 @@ function wireEvents() {
     state.uninstallContext = null;
     state.uninstallOperation = null;
     state.uninstallBlocked = false;
+  });
+  elements.cleanupDialog.addEventListener("close", () => {
+    if (state.cleanupRunning) return;
+    state.cleanupRequest += 1;
+    state.cleanupContext = null;
+    state.cleanupPreview = null;
+    state.cleanupView = { status: "idle", error: "" };
+    state.cleanupResult = null;
   });
   elements.loginDialog.addEventListener("close", () => {
     elements.loginError.hidden = true;

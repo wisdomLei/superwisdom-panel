@@ -648,3 +648,75 @@ func TestMoveDirectoryDoesNotRetryMissingSource(t *testing.T) {
 		t.Fatalf("rename attempts = %d, want 1", attempts)
 	}
 }
+
+func TestExecuteReconcilesLeftoverAppProcesses(t *testing.T) {
+	fixture := newExecFixture(t)
+	health := newHealthServer(t, http.StatusOK)
+	first := validSourceRelease()
+	first.Health = health.URL + "/healthz"
+	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
+	if job.Status != StatusSucceeded {
+		t.Fatalf("first install status = %s, error = %s", job.Status, job.Error)
+	}
+
+	expectedRoot := filepath.Join(fixture.deployRoot, first.ID)
+	var roots []string
+	fixture.manager.stopAppProcesses = func(root string, _, _ time.Duration) (int, error) {
+		roots = append(roots, root)
+		return 2, nil
+	}
+
+	second := first
+	second.Version = "1.2.4"
+	job = fixture.approve(t, fixture.upload(t, second, "version-two"))
+	if job.Status != StatusSucceeded {
+		t.Fatalf("update status = %s, error = %s", job.Status, job.Error)
+	}
+	if len(roots) != 1 || !strings.EqualFold(roots[0], expectedRoot) {
+		t.Fatalf("stopAppProcesses roots = %v, want [%s]", roots, expectedRoot)
+	}
+	stopMessage := ""
+	for _, step := range job.Steps {
+		if step.Name == StepStop {
+			stopMessage = step.Message
+		}
+	}
+	if !strings.Contains(stopMessage, "残留进程") {
+		t.Fatalf("stop step message = %q, want leftover-process note", stopMessage)
+	}
+}
+
+func TestExecuteLeftoverAppProcessFailureLeavesPreviousVersion(t *testing.T) {
+	fixture := newExecFixture(t)
+	health := newHealthServer(t, http.StatusOK)
+	first := validSourceRelease()
+	first.Health = health.URL + "/healthz"
+	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
+	if job.Status != StatusSucceeded {
+		t.Fatalf("first install status = %s, error = %s", job.Status, job.Error)
+	}
+
+	fixture.manager.stopAppProcesses = func(string, time.Duration, time.Duration) (int, error) {
+		return 0, errors.New("core process still running")
+	}
+	second := first
+	second.Version = "1.2.4"
+	job = fixture.approve(t, fixture.upload(t, second, "version-two"))
+	if job.Status != StatusFailed {
+		t.Fatalf("update status = %s, error = %s", job.Status, job.Error)
+	}
+	if !strings.Contains(job.Error, "旧程序进程") || !strings.Contains(job.Error, "core process still running") {
+		t.Fatalf("update error = %q", job.Error)
+	}
+	appPath := filepath.Join(fixture.deployRoot, first.ID, "app", "dist", "sample.exe")
+	data, err := os.ReadFile(appPath)
+	if err != nil {
+		t.Fatalf("read app: %v", err)
+	}
+	if string(data) != "version-one" {
+		t.Fatalf("app was changed after a leftover-process failure: %q", data)
+	}
+	if version := manifestVersion(t, fixture.servicesDir, first.ID); version != "1.2.3" {
+		t.Fatalf("manifest version = %q", version)
+	}
+}

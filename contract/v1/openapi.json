@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Atlas Console API",
-    "version": "1.9.0",
-    "description": "Local service catalogue, Windows SCM control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, and administrator-initiated permanent deletion API."
+    "version": "1.10.0",
+    "description": "Local service catalogue, Windows SCM control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, administrator-initiated permanent deletion API, and per-service maintenance cleanup for failed deployment records, log contents, and old backups."
   },
   "servers": [
     {
@@ -334,6 +334,161 @@
           },
           "500": {
             "description": "logs_unavailable: the declared directory or log file cannot be inspected safely",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/cleanup": {
+      "get": {
+        "summary": "Preview maintenance cleanup for one service",
+        "description": "Requires an administrator session. Returns the failed and needs-attention deployment records, the visible log files, and the old data backups that could be removed. Backups under _retained are never included. A backup referenced by a queued or running job, or by a failed job that is not being deleted in the same request, is marked ineligible.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          },
+          {
+            "name": "backupKeep",
+            "in": "query",
+            "required": false,
+            "description": "Number of newest normal backups to keep. Rollback snapshots do not count toward this value.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 2
+            }
+          },
+          {
+            "name": "releaseJobRefs",
+            "in": "query",
+            "required": false,
+            "description": "Use 1 to preview the plan when failed-job records are deleted in the same request, which releases the backups only those records reference.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cleanup plan and counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "service_not_found or management_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "summary": "Permanently clean up failed records, logs, and old backups",
+        "description": "Requires control to be enabled, an authenticated administrator, and the CSRF header. The server recomputes the plan at execution time; nothing outside <deploy-root>/<id>/backups or the declared log directory is touched. Log files are truncated to zero bytes and kept. _retained, the current app directory, and live data directories are never removed. Returns 200 with state=partial when some items could not be removed.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-operation cleanup result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request, invalid_backup_keep, or no_operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "csrf_failed, control_disabled, or protected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "service_not_found or management_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "deployment_active, cleanup_blocked, or unsafe_cleanup_path",
             "content": {
               "application/json": {
                 "schema": {
@@ -2473,6 +2628,115 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "CleanupRequest": {
+        "type": "object",
+        "required": [
+          "confirmId",
+          "backupKeep",
+          "operations"
+        ],
+        "properties": {
+          "confirmId": {
+            "type": "string",
+            "description": "Must equal the service ID."
+          },
+          "backupKeep": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "failed-jobs",
+                "logs",
+                "backups"
+              ]
+            }
+          }
+        }
+      },
+      "CleanupPreview": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "installRoot": {
+            "type": "string"
+          },
+          "protected": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backupKeep": {
+            "type": "integer"
+          },
+          "releaseJobRefs": {
+            "type": "boolean"
+          },
+          "failedJobs": {
+            "type": "object"
+          },
+          "logs": {
+            "type": "object"
+          },
+          "backups": {
+            "type": "object"
+          }
+        }
+      },
+      "CleanupResult": {
+        "type": "object",
+        "required": [
+          "serviceId",
+          "state",
+          "message"
+        ],
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "partial",
+              "failed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "failedJobs": {
+            "type": "object"
+          },
+          "logs": {
+            "type": "object"
+          },
+          "backups": {
+            "type": "object"
           }
         }
       }

@@ -558,6 +558,104 @@
     </form>
   </dialog>
 
+  <dialog id="cleanup-dialog" class="dialog dialog-wide" aria-labelledby="cleanup-title">
+    <form id="cleanup-form" class="dialog-card">
+      <header class="dialog-head">
+        <div>
+          <p class="dialog-kicker">维护操作</p>
+          <h2 id="cleanup-title">清理维护数据</h2>
+        </div>
+        <button class="button button-icon" type="button" data-close-dialog="cleanup-dialog" aria-label="关闭清理窗口">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="danger-banner" role="note">
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>删除的记录和备份不可恢复，也不会进入回收站</strong>
+          <p>日志文件只会被清空内容并保留文件。当前程序、数据目录和 <code>_retained</code> 归档不会被删除。</p>
+        </div>
+      </div>
+
+      <dl class="detail-list detail-list-compact">
+        <div>
+          <dt>服务</dt>
+          <dd id="cleanup-service-name">—</dd>
+        </div>
+        <div>
+          <dt>Windows 服务</dt>
+          <dd id="cleanup-target" class="mono">—</dd>
+        </div>
+      </dl>
+
+      <div id="cleanup-blocked" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>暂时不能清理</strong>
+          <p id="cleanup-blocked-reasons"></p>
+        </div>
+      </div>
+
+      <div class="cleanup-options">
+        <label class="cleanup-option" for="cleanup-failed-jobs">
+          <span class="cleanup-option-head">
+            <input id="cleanup-failed-jobs" type="checkbox">
+            <strong>部署失败记录</strong>
+          </span>
+          <span id="cleanup-failed-jobs-summary" class="cleanup-summary">正在读取…</span>
+          <ul id="cleanup-failed-jobs-list" class="cleanup-list"></ul>
+        </label>
+
+        <label class="cleanup-option" for="cleanup-logs">
+          <span class="cleanup-option-head">
+            <input id="cleanup-logs" type="checkbox">
+            <strong>应用日志内容</strong>
+          </span>
+          <span id="cleanup-logs-summary" class="cleanup-summary">正在读取…</span>
+          <ul id="cleanup-logs-list" class="cleanup-list"></ul>
+        </label>
+
+        <div class="cleanup-option">
+          <label class="cleanup-option-head" for="cleanup-backups">
+            <input id="cleanup-backups" type="checkbox">
+            <strong>旧数据备份与回滚快照</strong>
+          </label>
+          <span id="cleanup-backups-summary" class="cleanup-summary">正在读取…</span>
+          <div class="cleanup-keep">
+            <label for="cleanup-backup-keep">保留最近</label>
+            <input id="cleanup-backup-keep" type="number" min="1" max="10" step="1" value="2" inputmode="numeric">
+            <span>份普通备份</span>
+          </div>
+          <ul id="cleanup-backups-list" class="cleanup-list"></ul>
+        </div>
+      </div>
+
+      <div id="cleanup-error" class="inline-alert" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+        <div>
+          <strong>清理未完成</strong>
+          <p id="cleanup-error-message"></p>
+        </div>
+      </div>
+
+      <div id="cleanup-result" class="cleanup-result" hidden></div>
+
+      <label class="field field-confirm" for="cleanup-confirm-id">
+        <span>输入服务 ID <code id="cleanup-expected-id"></code> 以确认清理</span>
+        <input id="cleanup-confirm-id" name="confirmId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="cleanup-dialog">取消</button>
+        <button id="cleanup-submit" class="button button-danger" type="submit" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+          <span id="cleanup-submit-label">清理所选数据</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="retired-delete-dialog" class="dialog dialog-wide" aria-labelledby="retired-delete-title">
     <form id="retired-delete-form" class="dialog-card">
       <header class="dialog-head">

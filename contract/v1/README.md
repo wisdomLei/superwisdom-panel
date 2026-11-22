@@ -151,6 +151,14 @@ added to the public catalogue.
   directories rather than permanently deleted. The defaults are three program
   versions, two data backups when `backup.mode` is `copy`, and seven days for
   pending packages.
+- An authenticated administrator can preview and run maintenance cleanup for
+  one deployed service: permanently delete its `failed` and `needs-attention`
+  deployment records, truncate its declared log files to zero bytes, and
+  permanently delete old data backups and `*-rollback-current` snapshots while
+  keeping the newest 1–10 normal backups (default 2). `_retained`, the current
+  application directory, and live data directories are never removed. The
+  request requires control to be enabled, the CSRF header, the typed service
+  ID, and is written to the audit log.
 - Deployment tokens are stored as SHA-256 hashes, expire after 90 days by
   default, can be revoked, and only the creating response shows the secret once.
 - `service.environment` can persist up to 64 named process variables in the
@@ -232,6 +240,6 @@ Atlas Console itself should use the same pattern on its own loopback port.
 
 ## Versioning
 
-This is contract version `1.9.0`. The version is served at
+This is contract version `1.10.0`. The version is served at
 `/contract/v1/version`. Incompatible changes will be introduced under a new URL
 namespace instead of silently changing v1 semantics.

@@ -101,7 +101,7 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 - `/contract/v1/openapi.json`：面板 API
 - `/contract/v1/template.zip`：以上文件的压缩包
 
-契约版本是 `1.9.0`。服务清单仍使用 `schemaVersion: 1`，本地推送部署使用独立的
+契约版本是 `1.10.0`。服务清单仍使用 `schemaVersion: 1`，本地推送部署使用独立的
 `atlas-deploy/v1` 契约。不兼容的变更会使用新的 URL 命名空间，不会静默改变
 v1 的含义。
 
@@ -286,6 +286,13 @@ atlasctl deployment -server https://atlas.example.com `
 `config\`、`logs\`、`service\` 和 `backups\`。Atlas 默认保留最近 3 个程序
 版本、7 天待部署包；项目声明 `backup.mode: copy` 时默认保留最近 2 份数据备份。
 发布包和旧版本只会移入保留区，不会自动永久删除。
+
+登录后，服务详情的“清理维护数据”可以预览并执行三类清理：永久删除
+`failed` / `needs-attention` 部署记录；把声明日志目录中的日志文件截断为 0
+字节并保留文件；永久删除旧数据备份和 `*-rollback-current` 回滚快照（默认保留
+最近 2 份普通备份，可在面板选择 1–10）。`_retained`、当前程序目录、`data`
+和 `releases` 不会被删除。操作需要输入服务 ID 确认，写入审计日志；有未完成
+卸载或正在执行的部署时会被拒绝。
 
 自动部署会在生成的清单中声明 `management.logs.directory = "logs"`，并在固定
 WinSW 配置中注入 `ATLAS_LOG_DIR=<安装根>\logs`，环境变量不能覆盖。项目应把

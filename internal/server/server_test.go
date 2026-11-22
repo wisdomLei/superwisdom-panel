@@ -76,32 +76,37 @@ func (m *fakeManager) Delete(_ context.Context, _ string) error {
 }
 
 type fakeManagement struct {
-	info           management.Info
-	infoErr        error
-	logsPage       management.LogsPage
-	logsErr        error
-	result         management.Result
-	uninstallErr   error
-	retired        []management.RetiredService
-	retiredErr     error
-	retiredItem    management.RetiredService
-	retiredInfoErr error
-	deletionJob    management.RetiredDeletionJob
-	deletionErr    error
-	infoID         string
-	infoRefresh    bool
-	logsID         string
-	logsFile       string
-	logsCalls      int
-	uninstallID    string
-	retiredInfoKey string
-	deletionID     string
-	request        management.UninstallRequest
-	deleteRequest  management.RetiredDeleteRequest
-	actor          string
-	remoteIP       string
-	uninstallCalls int
-	deleteCalls    int
+	info             management.Info
+	infoErr          error
+	logsPage         management.LogsPage
+	logsErr          error
+	logPlan          management.LogCleanupPlan
+	logPlanErr       error
+	logResult        management.LogCleanupResult
+	logResultErr     error
+	cleanupLogsCalls int
+	result           management.Result
+	uninstallErr     error
+	retired          []management.RetiredService
+	retiredErr       error
+	retiredItem      management.RetiredService
+	retiredInfoErr   error
+	deletionJob      management.RetiredDeletionJob
+	deletionErr      error
+	infoID           string
+	infoRefresh      bool
+	logsID           string
+	logsFile         string
+	logsCalls        int
+	uninstallID      string
+	retiredInfoKey   string
+	deletionID       string
+	request          management.UninstallRequest
+	deleteRequest    management.RetiredDeleteRequest
+	actor            string
+	remoteIP         string
+	uninstallCalls   int
+	deleteCalls      int
 }
 
 func (m *fakeManagement) Info(_ context.Context, id string, refreshSize bool) (management.Info, error) {
@@ -115,6 +120,17 @@ func (m *fakeManagement) Logs(_ context.Context, id, file string) (management.Lo
 	m.logsID = id
 	m.logsFile = file
 	return m.logsPage, m.logsErr
+}
+
+func (m *fakeManagement) PlanLogCleanup(_ context.Context, id string) (management.LogCleanupPlan, error) {
+	m.logsID = id
+	return m.logPlan, m.logPlanErr
+}
+
+func (m *fakeManagement) CleanupLogs(_ context.Context, id string) (management.LogCleanupResult, error) {
+	m.cleanupLogsCalls++
+	m.logsID = id
+	return m.logResult, m.logResultErr
 }
 
 func (m *fakeManagement) Uninstall(

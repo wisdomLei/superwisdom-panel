@@ -52,6 +52,8 @@ const (
 type Service interface {
 	Info(ctx context.Context, id string, refreshSize bool) (Info, error)
 	Logs(ctx context.Context, id, file string) (LogsPage, error)
+	PlanLogCleanup(ctx context.Context, id string) (LogCleanupPlan, error)
+	CleanupLogs(ctx context.Context, id string) (LogCleanupResult, error)
 	Uninstall(ctx context.Context, id string, request UninstallRequest, actor, remoteIP string) (Result, error)
 	Retired(ctx context.Context) ([]RetiredService, error)
 	RetiredInfo(ctx context.Context, key string) (RetiredService, error)

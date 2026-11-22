@@ -47,6 +47,12 @@ func pathHasReparsePoint(path string) (bool, error) {
 	return false, nil
 }
 
+func isLogFileBusy(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
+		errors.Is(err, windows.ERROR_LOCK_VIOLATION) ||
+		errors.Is(err, os.ErrPermission)
+}
+
 func secureDirectory(path string) error {
 	descriptor, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
 	if err != nil {

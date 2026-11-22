@@ -51,7 +51,7 @@
 
   <main class="page-shell">
     <section class="contract-hero">
-      <p class="eyebrow"><span class="pulse-dot"></span>ATLAS CONTRACT · 1.9.0</p>
+      <p class="eyebrow"><span class="pulse-dot"></span>ATLAS CONTRACT · 1.10.0</p>
       <h1>服务接入契约</h1>
       <p>项目通过 <code>&lt;id&gt;.json</code> 清单注册；清单是唯一事实来源。发布、校验和移除都不需要重启面板。</p>
       <div class="hero-actions">
@@ -97,7 +97,7 @@ atlasctl publish -file sample-app.json `
   "logs": { "directory": "logs" },
   "uninstall": { "mode": "quarantine" }
 }</code></pre>
-        <p><code>logs.directory</code> 必须是项目内相对路径。日志查看仅限管理员，最多 200 个文件、300 行和末尾 512 KiB；v1 不提供下载、删除、搜索或编码切换。</p>
+        <p><code>logs.directory</code> 必须是项目内相对路径。日志查看仅限管理员，最多 200 个文件、300 行和末尾 512 KiB；v1 不提供下载、删除、搜索或编码切换。管理员可以从服务详情执行维护清理：清空日志文件内容（保留文件）、删除失败部署记录和旧数据备份；该操作需要输入服务 ID、启用控制并写入审计。</p>
         <p>卸载只停止服务、移动目录、注销服务并归档清单。文件进入同卷 <code>_atlas-retired\&lt;id&gt;-&lt;UTC&gt;</code>，固定保留 7 天后自动永久删除；管理员也可在记录详情中再次确认并立即删除。安全校验失败时文件保留并标记为自动回收受阻。</p>
       </article>
 

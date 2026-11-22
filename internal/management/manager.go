@@ -87,6 +87,7 @@ type Manager struct {
 	scanSize          func(context.Context, string) (int64, error)
 	removeTree        func(string) error
 	removeFile        func(string) error
+	truncateFile      func(string) error
 }
 
 type sizeCacheEntry struct {

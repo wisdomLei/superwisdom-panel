@@ -133,6 +133,19 @@ func (m *Manager) execute(ctx context.Context, id string) {
 	} else {
 		m.setExecutionStep(id, StepStop, StepSkipped, "现有服务原本已停止")
 	}
+	terminated, err := m.stopAppProcesses(record.InstallRoot, appProcessGrace, appProcessTerminateWait)
+	if err != nil {
+		fail(StepStop, fmt.Errorf("旧程序进程仍在占用程序目录：%w", err))
+		return
+	}
+	if terminated > 0 {
+		m.setExecutionStep(
+			id,
+			StepStop,
+			StepSucceeded,
+			fmt.Sprintf("现有服务已停止，并结束了 %d 个残留进程", terminated),
+		)
+	}
 
 	m.setExecutionStep(id, StepBackup, StepRunning, "正在备份服务和数据")
 	configBackup, backupPath, backedUp, err := m.backupBeforeSwitch(record, release)
@@ -585,7 +598,15 @@ func (m *Manager) switchApplication(record jobRecord, release Release, stagingPa
 	return appBackup, nil
 }
 
-const moveRetryAttempts = 20
+const (
+	moveRetryAttempts = 20
+
+	// appProcessGrace lets a stopped service's children exit by themselves
+	// before they are terminated, and appProcessTerminateWait is how long the
+	// deploy waits for the termination to take effect.
+	appProcessGrace         = 10 * time.Second
+	appProcessTerminateWait = 10 * time.Second
+)
 
 // moveDirectory renames a directory, retrying while Windows still holds an
 // open handle inside it. A service stop only guarantees the SCM state; child
@@ -1229,13 +1250,13 @@ func (m *Manager) pruneRetained(root string, release Release) string {
 	if oldReleases < 0 {
 		oldReleases = 0
 	}
-	if err := retainNewest(m.movePath, filepath.Join(root, "releases"), oldReleases); err != nil {
-		warnings = append(warnings, "程序版本保留："+err.Error())
+	if err := retainNewest(m.moveDirectory, filepath.Join(root, "releases"), oldReleases); err != nil {
+		warnings = append(warnings, "旧程序版本归档失败（不影响本次部署）："+err.Error())
 	}
 	keep := BackupKeep(release)
 	if release.Backup.Mode == "copy" && keep > 0 {
-		if err := retainNewest(m.movePath, filepath.Join(root, "backups"), keep); err != nil {
-			warnings = append(warnings, "数据备份保留："+err.Error())
+		if err := retainNewest(m.moveDirectory, filepath.Join(root, "backups"), keep); err != nil {
+			warnings = append(warnings, "旧数据备份归档失败（不影响本次部署）："+err.Error())
 		}
 	}
 	return strings.Join(warnings, "；")

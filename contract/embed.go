@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-const Version = "1.9.0"
+const Version = "1.10.0"
 
 //go:embed v1/schema.json v1/template.json v1/atlas.deploy.schema.json v1/atlas.deploy.template.json v1/winsw-template.xml v1/openapi.json v1/README.md v1/version
 var FS embed.FS

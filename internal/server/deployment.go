@@ -294,8 +294,10 @@ func (s *Server) writeDeployError(writer http.ResponseWriter, request *http.Requ
 		status = http.StatusNotFound
 	case "deployment_busy", "deployment_active", "deployment_not_ready",
 		"stale_deployment", "service_conflict", "manifest_conflict", "install_conflict",
-		"install_root_mismatch", "service_unavailable":
+		"install_root_mismatch", "service_unavailable", "unsafe_cleanup_path":
 		status = http.StatusConflict
+	case "state_write_failed":
+		status = http.StatusInternalServerError
 	case "deployment_disabled":
 		status = http.StatusServiceUnavailable
 	case "package_expired":
