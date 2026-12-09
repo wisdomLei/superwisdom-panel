@@ -39,7 +39,7 @@ func scanProcProcesses(procRoot, root string) []appProcess {
 			if candidate == "" {
 				continue
 			}
-			if pathWithin(candidate, root) {
+			if pathWithinOrEqual(candidate, root) {
 				processes = append(processes, appProcess{PID: uint32(pid), Path: candidate})
 				break
 			}

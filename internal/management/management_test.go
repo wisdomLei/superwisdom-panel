@@ -484,9 +484,20 @@ func TestRefreshSizeKeepsOldValueWhileRescanning(t *testing.T) {
 		t.Fatalf("refresh size = %#v, want old value while scanning", refreshed.Size)
 	}
 
-	updated := waitForSize(t, f.manager, "sample-app", "available")
-	if updated.Size.Bytes == nil || *updated.Size.Bytes != 200 {
-		t.Fatalf("updated size = %#v", updated.Size)
+	deadline := time.Now().Add(3 * time.Second)
+	var updated Info
+	for {
+		updated, err = f.manager.Info(context.Background(), "sample-app", false)
+		if err != nil {
+			t.Fatalf("Info() error = %v", err)
+		}
+		if updated.Size.Status == "available" && updated.Size.Bytes != nil && *updated.Size.Bytes == 200 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("updated size = %#v", updated.Size)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 	if calls.Load() != 2 {
 		t.Fatalf("scan calls = %d, want two", calls.Load())

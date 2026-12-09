@@ -159,9 +159,9 @@ func newExecFixture(t *testing.T) *execFixture {
 	manager.runCommand = func(_ context.Context, _ string, _ string, args ...string) ([]byte, error) {
 		for _, argument := range args {
 			switch strings.ToLower(argument) {
-			case "install":
+			case "install", "enable":
 				controlManager.markInstalled()
-			case "uninstall":
+			case "uninstall", "--now":
 				controlManager.markMissing()
 			}
 		}
