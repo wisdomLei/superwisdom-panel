@@ -1,9 +1,9 @@
 {
-  "contract": "superwisdom-deploy/v1",
+  "contract": "superwisdom-deploy/v2",
   "id": "example-service",
   "version": "1.0.0",
   "name": "Example Service",
-  "description": "Example SuperWisdom-managed Windows service.",
+  "description": "Example SuperWisdom-managed service.",
   "homepage": "https://example-service.panel.example.com",
   "health": "http://127.0.0.1:32685/healthz",
   "build": {
@@ -11,7 +11,7 @@
     "args": [
       "build",
       "-o",
-      "dist/sample-service.exe",
+      "dist/sample-service",
       "./cmd/sample-service"
     ],
     "timeoutSeconds": 600
@@ -22,13 +22,22 @@
     ]
   },
   "service": {
-    "name": "SuperWisdom.ExampleService",
-    "entrypoint": "dist/sample-service.exe",
-    "workingDirectory": "dist",
+    "entrypoint": "dist/sample-service",
+    "workingDirectory": ".",
     "environment": {
-      "SWP_ENV_FILE": "D:\\SuperWisdomApps\\example-service\\config\\app.env"
+      "SWP_ENV_FILE": "/opt/superwisdom/example-service/config/app.env"
     },
-    "startTimeoutSeconds": 60
+    "arguments": [
+      "--listen",
+      "127.0.0.1:32685"
+    ],
+    "startTimeoutSeconds": 60,
+    "windows": {
+      "name": "SuperWisdom.ExampleService"
+    },
+    "linux": {
+      "unit": "superwisdom-example-service.service"
+    }
   },
   "data": {
     "directories": [

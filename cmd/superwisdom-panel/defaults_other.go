@@ -30,3 +30,18 @@ func defaultProtectedServices() string {
 func defaultServicePrefix() string {
 	return "SuperWisdom."
 }
+
+func defaultDeployRoot() string {
+	return ""
+}
+
+func deploymentConfigured(cfg options) bool {
+	return cfg.controlEnabled && strings.TrimSpace(cfg.deployRoot) != ""
+}
+
+func deploymentProblem(cfg options) string {
+	if strings.TrimSpace(cfg.deployRoot) == "" {
+		return "deployment requires -deploy-root"
+	}
+	return ""
+}

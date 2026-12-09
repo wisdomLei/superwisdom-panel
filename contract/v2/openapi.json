@@ -3,7 +3,7 @@
   "info": {
     "title": "SuperWisdom panel API",
     "version": "2.0.0",
-    "description": "Local service catalogue, Windows SCM control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, administrator-initiated permanent deletion API, and per-service maintenance cleanup for failed deployment records, log contents, and old backups."
+    "description": "Local service catalogue, Windows SCM and Linux systemd control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, administrator-initiated permanent deletion API, and per-service maintenance cleanup for failed deployment records, log contents, and old backups."
   },
   "servers": [
     {
@@ -167,7 +167,7 @@
     },
     "/api/services/{id}/actions/{action}": {
       "post": {
-        "summary": "Start, stop or restart a SuperWisdom Windows service",
+        "summary": "Start, stop or restart a SuperWisdom-managed service",
         "security": [
           {
             "sessionCookie": []
@@ -2511,7 +2511,7 @@
         ],
         "properties": {
           "contract": {
-            "const": "superwisdom-deploy/v1"
+            "const": "superwisdom-deploy/v2"
           },
           "id": {
             "type": "string"
@@ -2560,12 +2560,30 @@
           "service": {
             "type": "object",
             "required": [
-              "name",
               "entrypoint"
             ],
             "properties": {
-              "name": {
-                "type": "string"
+              "windows": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              "linux": {
+                "type": "object",
+                "required": [
+                  "unit"
+                ],
+                "properties": {
+                  "unit": {
+                    "type": "string"
+                  }
+                }
               },
               "entrypoint": {
                 "type": "string"

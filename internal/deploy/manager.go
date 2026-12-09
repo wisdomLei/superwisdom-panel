@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -28,26 +29,33 @@ type Options struct {
 	ManagedRoots      []string
 	ProtectedServices []string
 	WinSWExe          string
-	StateDir          string
-	Control           control.Manager
-	Audit             *audit.Logger
-	Ingress           ingress.Service
-	IngressDomain     string
-	HTTPClient        *http.Client
-	PackageMaxBytes   int64
-	ReleaseRetention  int
-	PendingRetention  time.Duration
-	TokenTTL          time.Duration
-	ServiceTimeout    time.Duration
-	HealthTimeout     time.Duration
-	Now               func() time.Time
-	AvailableDisk     func(string) (uint64, error)
+	// ServiceUser and ServiceGroup are used by the Linux systemd installer. An
+	// empty value leaves the directive out and the unit runs as root.
+	ServiceUser      string
+	ServiceGroup     string
+	StateDir         string
+	Control          control.Manager
+	Audit            *audit.Logger
+	Ingress          ingress.Service
+	IngressDomain    string
+	HTTPClient       *http.Client
+	PackageMaxBytes  int64
+	ReleaseRetention int
+	PendingRetention time.Duration
+	TokenTTL         time.Duration
+	ServiceTimeout   time.Duration
+	HealthTimeout    time.Duration
+	Now              func() time.Time
+	AvailableDisk    func(string) (uint64, error)
 }
 
 type Manager struct {
 	servicesDir      string
 	deployRoot       string
 	winswExe         string
+	serviceUser      string
+	serviceGroup     string
+	systemdUnitDir   string
 	stateDir         string
 	inboxDir         string
 	jobsPath         string
@@ -74,6 +82,7 @@ type Manager struct {
 	activeID  string
 	cleanupMu sync.Mutex
 
+	installer      serviceInstaller
 	onInvalidate   func()
 	runCommand     func(context.Context, string, string, ...string) ([]byte, error)
 	healthDelay    time.Duration
@@ -101,9 +110,16 @@ func New(options Options) (*Manager, error) {
 	if err != nil {
 		return nil, fmt.Errorf("deployment state directory: %w", err)
 	}
-	winswExe, err := absoluteLocalFile(options.WinSWExe)
-	if err != nil {
-		return nil, fmt.Errorf("WinSW executable: %w", err)
+	winswExe := strings.TrimSpace(options.WinSWExe)
+	if requiresWinSW() {
+		winswExe, err = absoluteLocalFile(options.WinSWExe)
+		if err != nil {
+			return nil, fmt.Errorf("WinSW executable: %w", err)
+		}
+	} else {
+		// Other platforms ignore the WinSW flag even when it is inherited from
+		// a shared launcher script.
+		winswExe = ""
 	}
 	if options.Control == nil {
 		return nil, errors.New("control manager is required for deployment")
@@ -175,6 +191,9 @@ func New(options Options) (*Manager, error) {
 		servicesDir:      servicesDir,
 		deployRoot:       deployRoot,
 		winswExe:         winswExe,
+		serviceUser:      strings.TrimSpace(options.ServiceUser),
+		serviceGroup:     strings.TrimSpace(options.ServiceGroup),
+		systemdUnitDir:   defaultSystemdUnitDir,
 		stateDir:         stateDir,
 		inboxDir:         inboxDir,
 		jobsPath:         filepath.Join(stateDir, "jobs.json"),
@@ -201,10 +220,12 @@ func New(options Options) (*Manager, error) {
 		writeManifest:    writeManifestAtomic,
 		stopAppProcesses: stopProcessesUnderApp,
 	}
+	manager.installer = newServiceInstaller(manager)
 	manager.jobs, err = loadJobs(manager.jobsPath)
 	if err != nil {
 		return nil, err
 	}
+	manager.resolveJobReleases()
 	manager.tokens, err = loadTokens(manager.tokensPath)
 	if err != nil {
 		return nil, err
@@ -213,6 +234,17 @@ func New(options Options) (*Manager, error) {
 	manager.expirePending()
 	manager.recoverInterruptedJobs()
 	return manager, nil
+}
+
+// resolveJobReleases restores the platform-resolved service target of persisted
+// jobs. The resolved fields are never serialized, so a panel restart must
+// recompute them before recovery or execution uses a job.
+func (m *Manager) resolveJobReleases() {
+	for _, record := range m.jobs {
+		if record.Release != nil {
+			record.Release.Resolve(runtime.GOOS)
+		}
+	}
 }
 
 func (m *Manager) SetInvalidate(hook func()) {
@@ -390,9 +422,17 @@ func (m *Manager) Upload(
 		_ = os.Remove(packagePath)
 		return Job{}, deployError("invalid_package", "发布包校验失败", err)
 	}
-	if info.Release.ID != serviceID || info.Release.Service.Name == "" {
+	if info.Release.ID != serviceID {
 		_ = os.Remove(packagePath)
 		return Job{}, deployError("service_mismatch", "发布包中的服务 ID 与令牌不一致", nil)
+	}
+	if !info.Release.ServiceAvailable {
+		_ = os.Remove(packagePath)
+		return Job{}, deployError(
+			"unsupported_platform",
+			"发布包没有为当前平台声明服务目标（Windows 需要 service.windows.name，Linux 需要 service.linux.unit）",
+			nil,
+		)
 	}
 	if err := m.validateIngressDomain(info.Release); err != nil {
 		_ = os.Remove(packagePath)
@@ -429,7 +469,7 @@ func (m *Manager) Upload(
 			Release:         &info.Release,
 			FirstInstall:    firstInstall,
 			InstallRoot:     installRoot,
-			TargetService:   info.Release.Service.Name,
+			TargetService:   info.Release.ServiceName,
 			PreviousVersion: previousVersion,
 			BackupMode:      info.Release.Backup.Mode,
 			BackupKeep:      BackupKeep(info.Release),
@@ -607,8 +647,16 @@ func (m *Manager) inspectCurrentService(release Release) (
 	previousVersion, previousTarget, previousDirectory, previousHealth string,
 	err error,
 ) {
-	if m.isProtected(release.Service.Name) {
-		return false, "", "", "", "", deployError("protected", "受保护的 Windows 服务不能通过部署流程修改", nil)
+	serviceName, available := release.ServiceTarget()
+	if !available || strings.TrimSpace(serviceName) == "" {
+		return false, "", "", "", "", deployError(
+			"unsupported_platform",
+			"发布包没有为当前平台声明服务目标（Windows 需要 service.windows.name，Linux 需要 service.linux.unit）",
+			nil,
+		)
+	}
+	if m.isProtected(serviceName) {
+		return false, "", "", "", "", deployError("protected", "受保护的服务不能通过部署流程修改", nil)
 	}
 	loaded := registry.LoadDir(m.servicesDir)
 	var current *manifest.Manifest
@@ -632,20 +680,20 @@ func (m *Manager) inspectCurrentService(release Release) (
 		} else if nonEmpty {
 			return false, "", "", "", "", deployError("install_conflict", "首次安装目录已存在且不为空", nil)
 		}
-		status := m.control.Status(context.Background(), release.Service.Name)
+		status := m.control.Status(context.Background(), serviceName)
 		if !status.Missing {
-			return false, "", "", "", "", deployError("service_conflict", "同名 Windows 服务已经存在", nil)
+			return false, "", "", "", "", deployError("service_conflict", "同名服务已经存在", nil)
 		}
 		return true, "", "", "", "", nil
 	}
 	if m.isProtected(current.Control.Service) {
 		return false, "", "", "", "", deployError("protected", "现有服务受保护，不能通过部署流程更新", nil)
 	}
-	if !current.Control.IsService() || current.Management == nil {
-		return false, "", "", "", "", deployError("manifest_conflict", "现有清单没有声明 Windows 服务和项目目录", nil)
+	if !current.Control.IsService() || !current.Control.ServiceAvailable || current.Management == nil {
+		return false, "", "", "", "", deployError("manifest_conflict", "现有清单没有为当前平台声明服务和项目目录", nil)
 	}
-	if !strings.EqualFold(current.Control.Service, release.Service.Name) {
-		return false, "", "", "", "", deployError("service_mismatch", "发布包声明的 Windows 服务与现有清单不一致", nil)
+	if !strings.EqualFold(current.Control.Service, serviceName) {
+		return false, "", "", "", "", deployError("service_mismatch", "发布包声明的服务与现有清单不一致", nil)
 	}
 	installRoot := filepath.Join(m.deployRoot, release.ID)
 	if !strings.EqualFold(filepath.Clean(current.Management.Directory), filepath.Clean(installRoot)) {
@@ -657,7 +705,7 @@ func (m *Manager) inspectCurrentService(release Release) (
 	}
 	status := m.control.Status(context.Background(), current.Control.Service)
 	if !status.Available || status.Missing {
-		return false, "", "", "", "", deployError("service_unavailable", "现有 Windows 服务不存在或无法查询", nil)
+		return false, "", "", "", "", deployError("service_unavailable", "现有服务不存在或无法查询", nil)
 	}
 	return false, current.Version, current.Control.Service, current.Management.Directory, current.Health, nil
 }
@@ -956,12 +1004,8 @@ func absoluteLocalDirectory(raw string, allowRoot bool) (string, error) {
 		return "", errors.New("must be an absolute local path")
 	}
 	clean := filepath.Clean(raw)
-	volume := filepath.VolumeName(clean)
-	if volume == "" {
-		return "", errors.New("must include a local volume")
-	}
-	if !allowRoot && (clean == volume || clean == volume+string(filepath.Separator)) {
-		return "", errors.New("must not be a volume root")
+	if problem := localAbsolutePathProblem(clean, allowRoot); problem != "" {
+		return "", errors.New(problem)
 	}
 	return clean, nil
 }

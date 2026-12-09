@@ -10,12 +10,19 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 )
 
 const (
-	ReleaseContract        = "superwisdom-deploy/v1"
+	// ReleaseContractV1 is the original Windows-only deployment descriptor.
+	ReleaseContractV1 = "superwisdom-deploy/v1"
+	// ReleaseContractV2 adds platform-specific service declarations.
+	ReleaseContractV2 = "superwisdom-deploy/v2"
+	// ReleaseContract is kept for existing callers. New descriptors should use
+	// ReleaseContractV2; ParseRelease accepts both versions.
+	ReleaseContract        = ReleaseContractV1
 	defaultBuildTimeout    = 10 * 60
 	defaultServiceTimeout  = 60
 	maxDataDirectories     = 16
@@ -27,6 +34,7 @@ const (
 var (
 	releaseIDPattern       = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
 	releaseServicePattern  = regexp.MustCompile(`^SuperWisdom\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	releaseUnitPattern     = regexp.MustCompile(`^superwisdom-[a-z0-9][a-z0-9._-]{0,63}\.service$`)
 	releaseVersionPattern  = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$`)
 	releaseTagPattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	ingressHostPattern     = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
@@ -51,6 +59,16 @@ type Release struct {
 	Data        DataSpec     `json:"data,omitempty"`
 	Backup      BackupSpec   `json:"backup,omitempty"`
 	Ingress     *IngressSpec `json:"ingress,omitempty"`
+
+	// ServiceName is the service target resolved for the current platform. It
+	// is never serialized; call Resolve before using it.
+	ServiceName string `json:"-"`
+	// ServiceAvailable reports whether this release declares a service target
+	// for the current platform.
+	ServiceAvailable bool `json:"-"`
+	// ServiceResolved distinguishes an explicit Resolve call from an
+	// unresolved release, so ServiceTarget can fall back safely.
+	ServiceResolved bool `json:"-"`
 }
 
 type BuildSpec struct {
@@ -65,12 +83,26 @@ type PackageSpec struct {
 }
 
 type ServiceSpec struct {
-	Name                string            `json:"name"`
+	// Name is the v1 Windows service name. superwisdom-deploy/v2 rejects it in
+	// favour of Windows.Name and Linux.Unit.
+	Name                string            `json:"name,omitempty"`
 	Entrypoint          string            `json:"entrypoint"`
 	WorkingDirectory    string            `json:"workingDirectory,omitempty"`
 	Environment         map[string]string `json:"environment,omitempty"`
 	Arguments           []string          `json:"arguments,omitempty"`
 	StartTimeoutSeconds int               `json:"startTimeoutSeconds,omitempty"`
+	Windows             *WindowsService   `json:"windows,omitempty"`
+	Linux               *LinuxService     `json:"linux,omitempty"`
+}
+
+// WindowsService declares the Windows service name used by a v2 release.
+type WindowsService struct {
+	Name string `json:"name"`
+}
+
+// LinuxService declares the systemd unit used by a v2 release.
+type LinuxService struct {
+	Unit string `json:"unit"`
 }
 
 type DataSpec struct {
@@ -130,6 +162,7 @@ func ParseRelease(data []byte, source bool) (Release, error) {
 	if err := item.Validate(source); err != nil {
 		return Release{}, err
 	}
+	item.Resolve(runtime.GOOS)
 	return item, nil
 }
 
@@ -149,6 +182,12 @@ func (r *Release) Normalize() {
 	r.Service.Name = strings.TrimSpace(r.Service.Name)
 	r.Service.Entrypoint = normalizeRelative(r.Service.Entrypoint, false)
 	r.Service.WorkingDirectory = normalizeRelative(r.Service.WorkingDirectory, true)
+	if r.Service.Windows != nil {
+		r.Service.Windows.Name = strings.TrimSpace(r.Service.Windows.Name)
+	}
+	if r.Service.Linux != nil {
+		r.Service.Linux.Unit = strings.TrimSpace(r.Service.Linux.Unit)
+	}
 	r.Backup.Mode = strings.ToLower(strings.TrimSpace(r.Backup.Mode))
 	if r.Backup.Mode == "" {
 		r.Backup.Mode = "none"
@@ -173,8 +212,13 @@ func (r *Release) Validate(source bool) error {
 		return ValidationErrors{{Message: "release is required"}}
 	}
 	var errs ValidationErrors
-	if r.Contract != ReleaseContract {
-		errs = append(errs, ValidationError{Field: "contract", Message: "must be " + ReleaseContract})
+	switch r.Contract {
+	case ReleaseContractV1, ReleaseContractV2:
+	default:
+		errs = append(errs, ValidationError{
+			Field:   "contract",
+			Message: "must be " + ReleaseContractV1 + " or " + ReleaseContractV2,
+		})
 	}
 	if !releaseIDPattern.MatchString(r.ID) {
 		errs = append(errs, ValidationError{
@@ -257,12 +301,7 @@ func (r *Release) Validate(source bool) error {
 		seenPatterns[pattern] = struct{}{}
 	}
 
-	if !releaseServicePattern.MatchString(r.Service.Name) {
-		errs = append(errs, ValidationError{
-			Field:   "service.name",
-			Message: "must be a SuperWisdom.* Windows service name",
-		})
-	}
+	errs = append(errs, r.validateServiceTargets()...)
 	if problem := relativePathProblem(r.Service.Entrypoint, false); problem != "" {
 		errs = append(errs, ValidationError{Field: "service.entrypoint", Message: problem})
 	}
@@ -381,6 +420,112 @@ func (r *Release) Validate(source bool) error {
 		return errs
 	}
 	return nil
+}
+
+// validateServiceTargets enforces the per-version service declaration rules.
+func (r *Release) validateServiceTargets() ValidationErrors {
+	var errs ValidationErrors
+	switch r.Contract {
+	case ReleaseContractV1:
+		if r.Service.Windows != nil {
+			errs = append(errs, ValidationError{
+				Field:   "service.windows",
+				Message: "is not allowed in " + ReleaseContractV1 + "; use service.name",
+			})
+		}
+		if r.Service.Linux != nil {
+			errs = append(errs, ValidationError{
+				Field:   "service.linux",
+				Message: "is not allowed in " + ReleaseContractV1,
+			})
+		}
+		if !releaseServicePattern.MatchString(r.Service.Name) {
+			errs = append(errs, ValidationError{
+				Field:   "service.name",
+				Message: "must be a SuperWisdom.* Windows service name",
+			})
+		}
+	case ReleaseContractV2:
+		if r.Service.Name != "" {
+			errs = append(errs, ValidationError{
+				Field:   "service.name",
+				Message: "must not be set in " + ReleaseContractV2 + "; use service.windows.name",
+			})
+		}
+		if r.Service.Windows == nil && r.Service.Linux == nil {
+			errs = append(errs, ValidationError{
+				Field:   "service",
+				Message: "must declare service.windows, service.linux, or both in " + ReleaseContractV2,
+			})
+		}
+		if r.Service.Windows != nil && !releaseServicePattern.MatchString(r.Service.Windows.Name) {
+			errs = append(errs, ValidationError{
+				Field:   "service.windows.name",
+				Message: "must be a SuperWisdom.* Windows service name",
+			})
+		}
+		if r.Service.Linux != nil && !releaseUnitPattern.MatchString(r.Service.Linux.Unit) {
+			errs = append(errs, ValidationError{
+				Field:   "service.linux.unit",
+				Message: "must be a superwisdom-*.service systemd unit",
+			})
+		}
+	}
+	return errs
+}
+
+// Resolve fills ServiceName and ServiceAvailable for goos. A release without a
+// declaration for the running platform stays available=false; callers must
+// return a clear error instead of using an empty service name.
+func (r *Release) Resolve(goos string) {
+	r.ServiceName = ""
+	r.ServiceAvailable = false
+	r.ServiceResolved = true
+	switch goos {
+	case "windows":
+		if name := r.WindowsServiceName(); name != "" {
+			r.ServiceName = name
+			r.ServiceAvailable = true
+		}
+	case "linux":
+		if unit := r.LinuxUnitName(); unit != "" {
+			r.ServiceName = unit
+			r.ServiceAvailable = true
+		}
+	}
+}
+
+// ServiceTarget returns the resolved service target. It falls back to the
+// declared name for releases built in memory without Resolve (tests and
+// package inspection on the development machine).
+func (r Release) ServiceTarget() (string, bool) {
+	if r.ServiceResolved {
+		return r.ServiceName, r.ServiceAvailable
+	}
+	if name := r.WindowsServiceName(); name != "" {
+		return name, true
+	}
+	return "", false
+}
+
+// WindowsServiceName returns the Windows service declared by a v1 or v2
+// release, or an empty string when the release does not declare one.
+func (r Release) WindowsServiceName() string {
+	if r.Contract == ReleaseContractV2 {
+		if r.Service.Windows != nil {
+			return r.Service.Windows.Name
+		}
+		return ""
+	}
+	return r.Service.Name
+}
+
+// LinuxUnitName returns the systemd unit declared by a v2 release.
+func (r Release) LinuxUnitName() string {
+	if r.Service.Linux != nil {
+		return r.Service.Linux.Unit
+	}
+	return ""
 }
 
 func (r Release) Sanitized() Release {
@@ -584,7 +729,7 @@ func validateReleaseHealth(raw, field string) ValidationErrors {
 		return ValidationErrors{{Field: field, Message: "must not contain credentials"}}
 	}
 	if !isLoopbackHost(target.Hostname()) {
-		return ValidationErrors{{Field: field, Message: "must target this Windows host over loopback"}}
+		return ValidationErrors{{Field: field, Message: "must target this host over loopback"}}
 	}
 	if target.Fragment != "" {
 		return ValidationErrors{{Field: field, Message: "must not contain a fragment"}}

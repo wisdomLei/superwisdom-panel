@@ -35,3 +35,20 @@ func defaultProtectedServices() string {
 func defaultServicePrefix() string {
 	return "superwisdom-"
 }
+
+func defaultDeployRoot() string {
+	return "/opt/superwisdom"
+}
+
+// deploymentConfigured ties deployment to control and a deploy root on Linux.
+// WinSW is irrelevant here: systemd units need no fixed wrapper executable.
+func deploymentConfigured(cfg options) bool {
+	return cfg.controlEnabled && strings.TrimSpace(cfg.deployRoot) != ""
+}
+
+func deploymentProblem(cfg options) string {
+	if strings.TrimSpace(cfg.deployRoot) == "" {
+		return "deployment requires -deploy-root"
+	}
+	return ""
+}

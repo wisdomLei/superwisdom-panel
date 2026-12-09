@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,12 +45,14 @@ func (m *Manager) execute(ctx context.Context, id string) {
 		return
 	}
 	release := *record.Release
+	release.Resolve(runtime.GOOS)
+	serviceName := release.ServiceName
 	auditDetails := map[string]string{
 		"jobId":       id,
 		"version":     release.Version,
 		"sha256":      record.PackageSHA256,
 		"installRoot": record.InstallRoot,
-		"service":     release.Service.Name,
+		"service":     serviceName,
 	}
 	m.writeAudit(audit.Event{
 		Actor: record.ApprovedBy, Action: "deployment-execute",
@@ -63,6 +66,17 @@ func (m *Manager) execute(ctx context.Context, id string) {
 		m.setExecutionStep(id, step, StepFailed, err.Error())
 		m.handleExecutionFailure(ctx, id, step, err)
 	}
+
+	if !release.ServiceAvailable || serviceName == "" {
+		fail(StepValidate, errors.New("发布包没有为当前平台声明服务目标（Windows 需要 service.windows.name，Linux 需要 service.linux.unit）"))
+		return
+	}
+	if _, ok := m.mutateExecution(id, func(item *jobRecord) {
+		item.TargetService = serviceName
+	}); !ok {
+		return
+	}
+	record.TargetService = serviceName
 
 	packageInfo, err := m.validateExecutionPackage(record, release)
 	if err != nil {
@@ -95,6 +109,10 @@ func (m *Manager) execute(ctx context.Context, id string) {
 		fail(StepValidate, err)
 		return
 	}
+	if err := makeEntrypointExecutable(stagingPath, release); err != nil {
+		fail(StepValidate, err)
+		return
+	}
 	if err := m.ensureLayout(record.InstallRoot); err != nil {
 		fail(StepValidate, err)
 		return
@@ -108,10 +126,10 @@ func (m *Manager) execute(ctx context.Context, id string) {
 	}
 	m.setExecutionStep(id, StepValidate, StepSucceeded, "发布包、服务快照和磁盘空间校验通过")
 
-	status := m.control.Status(ctx, release.Service.Name)
+	status := m.control.Status(ctx, serviceName)
 	originalRunning := !record.FirstInstall && status.State == "running"
 	if !record.FirstInstall && (!status.Available || status.Missing) {
-		fail(StepStop, errors.New("现有 Windows 服务不可查询，无法安全停止"))
+		fail(StepStop, errors.New("现有服务不可查询，无法安全停止"))
 		return
 	}
 	if _, ok := m.mutateExecution(id, func(item *jobRecord) {
@@ -123,7 +141,7 @@ func (m *Manager) execute(ctx context.Context, id string) {
 
 	m.setExecutionStep(id, StepStop, StepRunning, "正在停止现有服务")
 	if !record.FirstInstall && status.State != "stopped" {
-		if _, err := m.control.Execute(ctx, release.Service.Name, control.ActionStop, m.serviceTimeout); err != nil {
+		if _, err := m.control.Execute(ctx, serviceName, control.ActionStop, m.serviceTimeout); err != nil {
 			fail(StepStop, fmt.Errorf("停止现有服务：%w", err))
 			return
 		}
@@ -175,19 +193,19 @@ func (m *Manager) execute(ctx context.Context, id string) {
 	}
 	m.setExecutionStep(id, StepSwitch, StepSucceeded, "新程序目录已激活")
 
-	m.setExecutionStep(id, StepConfigure, StepRunning, "正在创建数据目录和固定 WinSW 配置")
+	m.setExecutionStep(id, StepConfigure, StepRunning, "正在创建数据目录和服务配置")
 	if err := m.configureService(ctx, record, release); err != nil {
 		fail(StepConfigure, err)
 		return
 	}
-	m.setExecutionStep(id, StepConfigure, StepSucceeded, "Windows 服务配置已更新")
+	m.setExecutionStep(id, StepConfigure, StepSucceeded, "服务配置已更新")
 
 	m.setExecutionStep(id, StepStart, StepRunning, "正在启动新版本服务")
-	if _, err := m.control.Execute(ctx, release.Service.Name, control.ActionStart, m.serviceTimeout); err != nil {
+	if _, err := m.control.Execute(ctx, serviceName, control.ActionStart, m.serviceTimeout); err != nil {
 		fail(StepStart, fmt.Errorf("启动新版本服务：%w", err))
 		return
 	}
-	startStatus := m.control.Status(ctx, release.Service.Name)
+	startStatus := m.control.Status(ctx, serviceName)
 	if !startStatus.Available || startStatus.State != "running" {
 		fail(StepStart, fmt.Errorf("服务未进入运行状态：%s", firstNonEmpty(startStatus.Error, startStatus.State)))
 		return
@@ -337,7 +355,7 @@ func (m *Manager) validateExecutionPackage(record jobRecord, release Release) (P
 	}
 	if !strings.EqualFold(info.Release.ID, release.ID) ||
 		info.Release.Version != release.Version ||
-		!strings.EqualFold(info.Release.Service.Name, release.Service.Name) {
+		!strings.EqualFold(info.Release.ServiceName, release.ServiceName) {
 		return PackageInfo{}, errors.New("发布包内容与待部署记录不一致")
 	}
 	return info, nil
@@ -438,7 +456,7 @@ func (m *Manager) quarantineFirstInstallLayout(id string, record jobRecord) (str
 	}
 	serviceName := firstNonEmpty(record.TargetService)
 	if serviceName == "" && record.Release != nil {
-		serviceName = record.Release.Service.Name
+		serviceName, _ = record.Release.ServiceTarget()
 	}
 	if serviceName != "" {
 		status := m.control.Status(context.Background(), serviceName)
@@ -525,17 +543,9 @@ func (m *Manager) backupBeforeSwitch(record jobRecord, release Release) (
 	directories []string,
 	err error,
 ) {
-	if !record.FirstInstall {
-		source := filepath.Join(record.InstallRoot, "service", release.Service.Name+".xml")
-		if _, statErr := os.Stat(source); statErr == nil {
-			destination := filepath.Join(record.InstallRoot, "config", "service-backup-"+record.ID+".xml")
-			if copyErr := copyFile(source, destination); copyErr != nil {
-				return "", "", nil, fmt.Errorf("备份 Windows 服务配置：%w", copyErr)
-			}
-			configBackup = destination
-		} else if !errors.Is(statErr, os.ErrNotExist) {
-			return "", "", nil, fmt.Errorf("检查 Windows 服务配置：%w", statErr)
-		}
+	configBackup, err = m.installer.Backup(record, m.installationSpec(record, release))
+	if err != nil {
+		return "", "", nil, err
 	}
 	if release.Backup.Mode != "copy" || len(release.Data.Directories) == 0 {
 		return configBackup, "", nil, nil
@@ -672,44 +682,20 @@ func (m *Manager) configureService(ctx context.Context, record jobRecord, releas
 		}
 	}
 
-	serviceDir := filepath.Join(record.InstallRoot, "service")
-	configPath := filepath.Join(serviceDir, release.Service.Name+".xml")
-	executablePath := filepath.Join(serviceDir, release.Service.Name+".exe")
-	config, err := buildWinSWConfig(record, release)
-	if err != nil {
+	if err := m.installer.Configure(ctx, m.installationSpec(record, release)); err != nil {
 		return err
 	}
-	if err := copyFile(m.winswExe, executablePath); err != nil {
-		return fmt.Errorf("安装固定 WinSW：%w", err)
-	}
-	if err := writeFileAtomic(configPath, config, 0o600); err != nil {
-		return fmt.Errorf("写入 WinSW 配置：%w", err)
-	}
-	if !record.FirstInstall {
-		status := m.control.Status(ctx, release.Service.Name)
-		if status.Available && !status.Missing {
-			commandCtx, cancel := context.WithTimeout(ctx, m.serviceTimeout)
-			_, uninstallErr := m.runCommand(commandCtx, executablePath, serviceDir, "uninstall")
-			cancel()
-			if uninstallErr != nil {
-				after := m.control.Status(ctx, release.Service.Name)
-				if !after.Missing {
-					return fmt.Errorf("WinSW uninstall：%w", uninstallErr)
-				}
-			}
-		} else if !status.Missing {
-			return fmt.Errorf("无法确认现有 Windows 服务状态：%s", firstNonEmpty(status.Error, status.State))
-		}
-	}
-	commandCtx, cancel := context.WithTimeout(ctx, m.serviceTimeout)
-	defer cancel()
-	if _, err := m.runCommand(commandCtx, executablePath, serviceDir, "install"); err != nil {
-		return fmt.Errorf("WinSW install：%w", err)
+	if err := applyServiceOwnership(record.InstallRoot, m.serviceUser, m.serviceGroup); err != nil {
+		return fmt.Errorf("设置部署目录属主：%w", err)
 	}
 	return nil
 }
 
-func buildWinSWConfig(record jobRecord, release Release) ([]byte, error) {
+func buildWinSWConfig(_ jobRecord, release Release) ([]byte, error) {
+	serviceName := release.WindowsServiceName()
+	if serviceName == "" {
+		return nil, errors.New("发布包没有声明 Windows 服务名")
+	}
 	entrypoint := windowsRelative(release.Service.Entrypoint)
 	working := windowsRelative(release.Service.WorkingDirectory)
 	appRoot := `%BASE%\..\app`
@@ -719,7 +705,7 @@ func buildWinSWConfig(record jobRecord, release Release) ([]byte, error) {
 		workingDirectory += `\` + working
 	}
 	service := winSWService{
-		ID:               release.Service.Name,
+		ID:               serviceName,
 		Name:             release.Name,
 		Description:      firstNonEmpty(release.Description, release.Name),
 		Executable:       executable,
@@ -815,7 +801,7 @@ func winSWEnvironmentWithSuperWisdomLogs(values map[string]string) []winSWEnviro
 
 func (m *Manager) publishManifest(record jobRecord, release Release) error {
 	item := manifest.Manifest{
-		SchemaVersion: manifest.SchemaVersionV1,
+		SchemaVersion: manifest.SchemaVersionV2,
 		ID:            release.ID,
 		Name:          release.Name,
 		Description:   release.Description,
@@ -825,8 +811,7 @@ func (m *Manager) publishManifest(record jobRecord, release Release) error {
 		Version:       release.Version,
 		Health:        release.Health,
 		Control: manifest.Control{
-			Type:    "windows-service",
-			Target:  release.Service.Name,
+			Type:    "service",
 			Actions: []string{"start", "stop", "restart"},
 		},
 		Runtime: manifest.Runtime{
@@ -838,6 +823,12 @@ func (m *Manager) publishManifest(record jobRecord, release Release) error {
 			Logs:      &manifest.LogsPolicy{Directory: "logs"},
 			Uninstall: &manifest.UninstallPolicy{Mode: "quarantine"},
 		},
+	}
+	if windowsName := release.WindowsServiceName(); windowsName != "" {
+		item.Control.Windows = &manifest.ControlRef{Service: windowsName}
+	}
+	if unit := release.LinuxUnitName(); unit != "" {
+		item.Control.Linux = &manifest.ControlRef{Unit: unit}
 	}
 	if item.Homepage == "" && release.Ingress != nil {
 		item.Homepage = "https://" + release.Ingress.Host
@@ -1100,10 +1091,18 @@ func (m *Manager) rollback(ctx context.Context, record jobRecord, release *Relea
 	appendProblem := func(format string, args ...any) {
 		problems = append(problems, fmt.Sprintf(format, args...))
 	}
+	release.Resolve(runtime.GOOS)
+	serviceName := firstNonEmpty(release.ServiceName, record.TargetService)
+	spec := installSpec{
+		InstallRoot:  record.InstallRoot,
+		Release:      *release,
+		ServiceName:  serviceName,
+		FirstInstall: record.FirstInstall,
+	}
 
-	status := m.control.Status(ctx, release.Service.Name)
+	status := m.control.Status(ctx, serviceName)
 	if status.Available && !status.Missing && status.State != "stopped" {
-		if _, err := m.control.Execute(ctx, release.Service.Name, control.ActionStop, m.serviceTimeout); err != nil {
+		if _, err := m.control.Execute(ctx, serviceName, control.ActionStop, m.serviceTimeout); err != nil {
 			appendProblem("停止失败版本服务：%v", err)
 		}
 	}
@@ -1139,27 +1138,19 @@ func (m *Manager) rollback(ctx context.Context, record jobRecord, release *Relea
 	}
 
 	if record.ServiceConfigBackup != "" {
-		target := filepath.Join(record.InstallRoot, "service", release.Service.Name+".xml")
-		if err := copyFile(record.ServiceConfigBackup, target); err != nil {
-			appendProblem("恢复旧 WinSW 配置：%v", err)
-		} else if err := m.reinstallService(ctx, record.InstallRoot, release.Service.Name); err != nil {
-			appendProblem("重新安装旧 Windows 服务：%v", err)
+		if err := m.installer.Restore(ctx, spec, record.ServiceConfigBackup); err != nil {
+			appendProblem("恢复旧服务配置：%v", err)
 		}
 	}
 
 	if record.FirstInstall {
-		exe := filepath.Join(record.InstallRoot, "service", release.Service.Name+".exe")
-		if _, err := os.Stat(exe); err == nil {
-			commandCtx, cancel := context.WithTimeout(ctx, m.serviceTimeout)
-			_, commandErr := m.runCommand(commandCtx, exe, filepath.Dir(exe), "uninstall")
-			cancel()
-			after := m.control.Status(ctx, release.Service.Name)
-			if commandErr != nil && !after.Missing {
-				appendProblem("移除首次安装的 Windows 服务：%v", commandErr)
+		if serviceName != "" {
+			if err := m.installer.Uninstall(ctx, spec); err != nil {
+				appendProblem("移除首次安装的服务：%v", err)
 			}
 		}
 	} else if record.OriginalRunning {
-		if _, err := m.control.Execute(ctx, release.Service.Name, control.ActionStart, m.serviceTimeout); err != nil {
+		if _, err := m.control.Execute(ctx, serviceName, control.ActionStart, m.serviceTimeout); err != nil {
 			appendProblem("启动旧版本服务：%v", err)
 		} else if record.PreviousHealth != "" {
 			if err := m.waitForHealth(ctx, record.PreviousHealth); err != nil {

@@ -73,10 +73,39 @@ accordingly.
 
 ### L5: approved local deployment
 
-The deployment descriptor `superwisdom-deploy/v1` is unchanged in this release.
-Platform-specific deployment fields are planned for a later contract revision;
-`superwisdom.deploy.schema.json` and `superwisdom.deploy.template.json` are
-currently identical to v1.
+The v2 package ships the `superwisdom-deploy/v2` deployment descriptor. It
+replaces v1's `service.name` with platform-specific declarations:
+
+```json
+"service": {
+  "entrypoint": "dist/sample-service",
+  "workingDirectory": ".",
+  "environment": { "KEY": "value" },
+  "arguments": ["--port", "1234"],
+  "startTimeoutSeconds": 30,
+  "windows": { "name": "SuperWisdom.SampleApp" },
+  "linux":   { "unit": "superwisdom-sample-app.service" }
+}
+```
+
+Rules:
+
+- `superwisdom-deploy/v1` is still accepted for existing projects and keeps
+  using `service.name` (Windows only).
+- v2 rejects `service.name` and requires at least one of `service.windows.name`
+  or `service.linux.unit`.
+- `service.windows.name` must match
+  `^SuperWisdom\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`.
+- `service.linux.unit` must match
+  `^superwisdom-[a-z0-9][a-z0-9._-]{0,63}\.service$`.
+- The panel resolves the target for the platform it runs on. A release without
+  a declaration for the running platform is rejected at upload time with a
+  clear error instead of deploying to an empty target.
+- Windows still installs the service through WinSW. Linux writes a systemd unit
+  under `/etc/systemd/system`, runs `systemctl daemon-reload`, enables the unit
+  on first install, and lets the deployment flow start it.
+- `SWP_LOG_DIR=<install root>/logs` is injected on both platforms and cannot be
+  overridden by the release.
 
 ## Security rules
 

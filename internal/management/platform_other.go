@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package management
 
@@ -41,6 +41,16 @@ func pathHasReparsePoint(path string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func localPathProblem(clean string, allowRoot bool) string {
+	if !strings.HasPrefix(clean, "/") {
+		return "must be an absolute POSIX path"
+	}
+	if !allowRoot && clean == "/" {
+		return "must not be the filesystem root"
+	}
+	return ""
 }
 
 func isLogFileBusy(err error) bool {
