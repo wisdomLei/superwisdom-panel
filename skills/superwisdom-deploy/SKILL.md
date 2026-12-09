@@ -132,7 +132,7 @@ curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v2/superwisdom.d
   `systemctl start`。unit 使用 `Restart=on-failure`、`RestartSec=2`，停止超时取
   `max(5, service.startTimeoutSeconds)`。
 - 服务器路径约定：清单 `/etc/superwisdom/services.d/<id>.json`，部署根
-  `/opt/superwisdom/<id>`，服务状态和日志由 systemd journal 或声明的 `logs/` 提供。
+  `/opt/superwisdom/apps/<id>`，服务状态和日志由 systemd journal 或声明的 `logs/` 提供。
 - 服务以 `-service-user` 指定的账号运行（安装脚本默认 `superwisdom`）；数据目录和
   配置文件必须允许该账号读写，秘密放在持久配置文件中，通过环境变量引用路径。
 - `swpctl deploy -dry-run` 仍要在开发机通过；跨平台构建失败时修正项目构建命令，

@@ -684,20 +684,6 @@ func pathWithin(path, root string) bool {
 	return relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
-func quarantineRoot(directory string) string {
-	volume := filepath.VolumeName(directory)
-	if volume == "" {
-		return ""
-	}
-	return filepath.Join(volume+string(filepath.Separator), "_superwisdom-retired")
-}
-
-func sameVolume(left, right string) bool {
-	leftVolume := filepath.VolumeName(left)
-	rightVolume := filepath.VolumeName(right)
-	return leftVolume != "" && strings.EqualFold(leftVolume, rightVolume)
-}
-
 func (m *Manager) sameVolume(left, right string) bool {
 	if m.sameVolumeFor != nil {
 		return m.sameVolumeFor(left, right)

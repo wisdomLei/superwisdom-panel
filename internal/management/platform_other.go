@@ -43,6 +43,20 @@ func pathHasReparsePoint(path string) (bool, error) {
 	return false, nil
 }
 
+func quarantineRoot(directory string) string {
+	volume := filepath.VolumeName(directory)
+	if volume == "" {
+		return ""
+	}
+	return filepath.Join(volume+string(filepath.Separator), "_superwisdom-retired")
+}
+
+func sameVolume(left, right string) bool {
+	leftVolume := filepath.VolumeName(left)
+	rightVolume := filepath.VolumeName(right)
+	return leftVolume != "" && strings.EqualFold(leftVolume, rightVolume)
+}
+
 func localPathProblem(clean string, allowRoot bool) string {
 	if !strings.HasPrefix(clean, "/") {
 		return "must be an absolute POSIX path"

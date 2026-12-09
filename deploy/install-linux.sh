@@ -14,13 +14,13 @@
 # Environment overrides:
 #   SWP_USER               system account for deployed services (default superwisdom)
 #   SWP_GROUP              group for that account (default: same as SWP_USER)
-#   SWP_INSTALL_ROOT       program and deploy root (default /opt/superwisdom)
+#   SWP_INSTALL_ROOT       program root; deployments go under <root>/apps (default /opt/superwisdom)
 #   SWP_CONFIG_DIR         manifests, panel.env and secrets (default /etc/superwisdom)
 #   SWP_DATA_DIR           state, audit and retired manifests (default /var/lib/superwisdom)
 #   SWP_BINARY             panel binary (default: script directory, then current directory)
 #   SWP_SERVICE_NAME       systemd unit name (default superwisdom-panel.service)
 #   SWP_LISTEN             panel listen address (default 127.0.0.1:32684)
-#   SWP_MANAGED_ROOTS      roots the panel may deploy into (default SWP_INSTALL_ROOT)
+#   SWP_MANAGED_ROOTS      roots the panel may deploy into (default SWP_INSTALL_ROOT/apps)
 #   SWP_UNIT_DIR           systemd unit directory (default /etc/systemd/system)
 #   SWP_NGINX_CONF         nginx main configuration to inspect (default /etc/nginx/nginx.conf)
 #   SWP_NGINX_SITES_DIR    SuperWisdom nginx site directory (default /etc/nginx/superwisdom.d)
@@ -39,7 +39,7 @@ SWP_DATA_DIR="${SWP_DATA_DIR:-/var/lib/superwisdom}"
 SWP_SERVICE_NAME="${SWP_SERVICE_NAME:-superwisdom-panel.service}"
 SWP_LISTEN="${SWP_LISTEN:-127.0.0.1:32684}"
 SWP_BINARY="${SWP_BINARY:-}"
-SWP_MANAGED_ROOTS="${SWP_MANAGED_ROOTS:-$SWP_INSTALL_ROOT}"
+SWP_MANAGED_ROOTS="${SWP_MANAGED_ROOTS:-$SWP_INSTALL_ROOT/apps}"
 SWP_UNIT_DIR="${SWP_UNIT_DIR:-/etc/systemd/system}"
 SWP_NGINX_CONF="${SWP_NGINX_CONF:-/etc/nginx/nginx.conf}"
 SWP_NGINX_SITES_DIR="${SWP_NGINX_SITES_DIR:-/etc/nginx/superwisdom.d}"
@@ -115,12 +115,13 @@ fi
 BIN_DIR="$SWP_INSTALL_ROOT/bin"
 INSTALLED_BINARY="$BIN_DIR/superwisdom-panel"
 BACKUP_DIR="$SWP_INSTALL_ROOT/backups"
+APPS_DIR="$SWP_INSTALL_ROOT/apps"
 SERVICES_DIR="$SWP_CONFIG_DIR/services.d"
 SECRETS_DIR="$SWP_CONFIG_DIR/secrets"
 PANEL_ENV="$SWP_CONFIG_DIR/panel.env"
 PASSWORD_FILE="$SECRETS_DIR/admin-password"
 UNIT_PATH="$SWP_UNIT_DIR/$SWP_SERVICE_NAME"
-DEPLOY_ROOT="$SWP_INSTALL_ROOT"
+DEPLOY_ROOT="$APPS_DIR"
 
 # --- account ---------------------------------------------------------------
 
@@ -152,7 +153,7 @@ fi
 
 # --- directories -----------------------------------------------------------
 
-install -d -m 0755 -o root -g root "$SWP_INSTALL_ROOT" "$BIN_DIR" "$BACKUP_DIR"
+install -d -m 0755 -o root -g root "$SWP_INSTALL_ROOT" "$BIN_DIR" "$BACKUP_DIR" "$APPS_DIR"
 install -d -m 0755 -o root -g root "$SWP_CONFIG_DIR" "$SERVICES_DIR"
 install -d -m 0700 -o root -g root "$SECRETS_DIR" "$SWP_DATA_DIR" \
   "$SWP_DATA_DIR/state" "$SWP_DATA_DIR/audit" "$SWP_DATA_DIR/retired.d"

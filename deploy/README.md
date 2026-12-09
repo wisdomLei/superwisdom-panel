@@ -32,13 +32,13 @@ sudo ./deploy/install-linux.sh --binary ./bin/superwisdom-panel
 | --- | --- | --- |
 | `SWP_USER` | `superwisdom` | 部署服务使用的系统用户，无登录 shell |
 | `SWP_GROUP` | 同 `SWP_USER` | 该用户的组 |
-| `SWP_INSTALL_ROOT` | `/opt/superwisdom` | 程序目录和部署根 |
+| `SWP_INSTALL_ROOT` | `/opt/superwisdom` | 程序根目录；部署根固定为 `<root>/apps` |
 | `SWP_CONFIG_DIR` | `/etc/superwisdom` | `services.d`、`panel.env`、`secrets` |
 | `SWP_DATA_DIR` | `/var/lib/superwisdom` | `state`、`audit`、`retired.d` |
 | `SWP_BINARY` | 脚本目录或当前目录的 `superwisdom-panel` | 也可以传 `--binary` |
 | `SWP_SERVICE_NAME` | `superwisdom-panel.service` | systemd unit 名称 |
 | `SWP_LISTEN` | `127.0.0.1:32684` | 面板监听地址，保持 loopback |
-| `SWP_MANAGED_ROOTS` | `SWP_INSTALL_ROOT` | 面板允许部署/管理的根目录 |
+| `SWP_MANAGED_ROOTS` | `SWP_INSTALL_ROOT/apps` | 面板允许部署/管理的根目录 |
 | `SWP_UNIT_DIR` | `/etc/systemd/system` | unit 目录 |
 | `SWP_NGINX_CONF` | `/etc/nginx/nginx.conf` | 只用于检查 include |
 | `SWP_NGINX_SITES_DIR` | `/etc/nginx/superwisdom.d` | 检查 include 的目标目录 |
@@ -84,7 +84,7 @@ nginx 入口仍由同机 nginx 提供。不要把 `32684` 暴露到局域网。
 /opt/superwisdom/
   bin/superwisdom-panel
   backups/rollout-<UTC时间>/
-  <id>/                          # 通过面板部署的服务：app、releases、data、config、logs、service、backups
+  apps/<id>/                     # 通过面板部署的服务：app、releases、data、config、logs、service、backups
 
 /etc/superwisdom/
   panel.env
@@ -105,8 +105,8 @@ nginx 入口仍由同机 nginx 提供。不要把 `32684` 暴露到局域网。
 
 ```ini
 SWP_SERVICES_DIR="/etc/superwisdom/services.d"
-SWP_DEPLOY_ROOT="/opt/superwisdom"
-SWP_MANAGED_ROOTS="/opt/superwisdom"
+SWP_DEPLOY_ROOT="/opt/superwisdom/apps"
+SWP_MANAGED_ROOTS="/opt/superwisdom/apps"
 SWP_SERVICE_USER="superwisdom"
 SWP_SERVICE_GROUP="superwisdom"
 SWP_SERVICE_PREFIX="superwisdom-"

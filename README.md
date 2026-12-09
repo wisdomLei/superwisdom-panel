@@ -244,7 +244,7 @@ go build -trimpath -ldflags $ldflags -o bin\swpctl.exe .\cmd\swpctl
 | `-uninstall-state-dir` | `C:\ProgramData\SuperWisdom\state\uninstall.d` | 持久化卸载操作记录 |
 | `-retired-dir` | `C:\ProgramData\SuperWisdom\retired.d` | 归档已卸载服务的清单 |
 | `-retired-delete-state-dir` | `C:\ProgramData\SuperWisdom\state\retired-delete.d` | 持久化隔离记录永久删除任务 |
-| `-deploy-root` | Windows 空；Linux `/opt/superwisdom` | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` 或 `/opt/superwisdom` |
+| `-deploy-root` | Windows 空；Linux `/opt/superwisdom/apps` | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` 或 `/opt/superwisdom/apps` |
 | `-winsw-exe` | 空 | Windows 专用：生成受控服务配置的固定 WinSW 可执行文件；Linux 忽略 |
 | `-service-user` | 空 | Linux 专用：写入 systemd unit 的 `User=`；空表示 root |
 | `-service-group` | 空 | Linux 专用：写入 systemd unit 的 `Group=` |
@@ -275,7 +275,7 @@ sudo ./deploy/install-linux.sh --binary ./bin/superwisdom-panel
 /opt/superwisdom/
   bin/superwisdom-panel
   backups/rollout-<UTC时间>/
-  <id>/                          # 通过面板部署的服务
+  apps/<id>/                     # 通过面板部署的服务
 /etc/superwisdom/
   panel.env
   services.d/<id>.json
@@ -390,12 +390,12 @@ Windows 上部署。面板启动时按自身平台解析目标，没有声明当
 `max(5, service.startTimeoutSeconds)`；配置了 `-service-user` / `-service-group`
 时写入 `User=` / `Group=`，并把部署目录的属主改为该账号。
 
-Linux 上的部署需要 `-control=true`，且 `-deploy-root`（默认 `/opt/superwisdom`）
+Linux 上的部署需要 `-control=true`，且 `-deploy-root`（默认 `/opt/superwisdom/apps`）
 必须位于 `-managed-roots` 内。典型启动参数：
 
 ```bash
 superwisdom-panel -control -listen 127.0.0.1:32684 \
-  -deploy-root /opt/superwisdom -managed-roots /opt \
+  -deploy-root /opt/superwisdom/apps -managed-roots /opt \
   -service-user superwisdom -service-group superwisdom \
   -nginx-exe /usr/sbin/nginx -nginx-conf /etc/nginx/nginx.conf \
   -nginx-sites-dir /etc/nginx/superwisdom.d \
@@ -426,7 +426,7 @@ swpctl deployment -server https://panel.example.com `
 启停或卸载。令牌明文只在创建响应中出现一次，后续只能撤销。
 
 部署根目录在 Windows 推荐 `D:\SuperWisdomApps`，在 Linux 默认为
-`/opt/superwisdom`；每个服务使用 `<deploy-root>/<id>`，其中固定包含
+`/opt/superwisdom/apps`；每个服务使用 `<deploy-root>/<id>`，其中固定包含
 `app`、`releases`、`data`、`config`、`logs`、`service` 和 `backups`。Linux 上
 `service/` 只保留清单/历史用途，unit 文件写入 `/etc/systemd/system`；旧的 unit 内容
 （或“原本不存在”）会备份到 `config/service-backup-<job>.unit.json`，回滚时恢复并
