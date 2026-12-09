@@ -51,7 +51,7 @@ SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，�
 |---|---|---|
 | L1 | `control.type = "none"` | 展示名称、描述、标签和主页 |
 | L2 | 增加 `health` URL | 定期请求健康端点并显示状态 |
-| L3 | 增加 `control.type = "windows-service"` | 登录后按清单授权启停 `SuperWisdom.*` 服务 |
+| L3 | 增加服务控制（v1 `windows-service`；v2 `service` + `windows`/`linux`） | 登录后按清单授权启停 `SuperWisdom.*` Windows 服务或 `superwisdom-*.service` systemd unit |
 | L4 | 增加 `management.directory`、可选日志和卸载策略 | 登录后查看项目目录与日志，并执行可回滚的卸载 |
 
 示例：
@@ -84,6 +84,23 @@ SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，�
 }
 ```
 
+v2 清单可在一份文件里同时声明两个平台（v1 继续可用）：
+
+```json
+{
+  "schemaVersion": 2,
+  "control": {
+    "type": "service",
+    "actions": ["start", "stop", "restart"],
+    "windows": { "service": "SuperWisdom.SampleApp" },
+    "linux": { "unit": "superwisdom-sample-app.service" }
+  }
+}
+```
+
+面板按自身平台解析控制目标：Windows 使用 `windows.service`，Linux 使用
+`linux.unit`；未声明当前平台时只显示为不可控制，不影响清单加载。
+
 示例应用后端现在由 WinSW 包装为 `SuperWisdom.SampleApp` Windows 服务，并由
 `SuperWisdom.Nginx` 继续提供 `32683` 的静态文件和反向代理入口。清单因此使用 L3，
 面板可按授权启动、停止或重启后端；管理员还可以查看项目目录并执行卸载。
@@ -99,11 +116,15 @@ SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，�
 - `/contract/v1/superwisdom.deploy.template.json`：部署描述模板
 - `/contract/v1/winsw-template.xml`：Windows 服务包装模板
 - `/contract/v1/openapi.json`：面板 API
-- `/contract/v1/template.zip`：以上文件的压缩包
+- `/contract/v1/template.zip`：以上 v1 文件的压缩包
 
-契约版本是 `1.10.0`。服务清单仍使用 `schemaVersion: 1`，本地推送部署使用独立的
-`superwisdom-deploy/v1` 契约。不兼容的变更会使用新的 URL 命名空间，不会静默改变
-v1 的含义。
+v2 提供同样路径下的 `/contract/v2/schema.json`、`/contract/v2/template.json`、
+`/contract/v2/superwisdom.deploy.schema.json`、`/contract/v2/superwisdom.deploy.template.json`、
+`/contract/v2/openapi.json`、`/contract/v2/version` 和 `/contract/v2/template.zip`。
+
+契约版本：v1 冻结在 `1.10.0`，v2 是 `2.0.0`。服务清单接受 `schemaVersion: 1` 和
+`2`；本地推送部署仍使用独立的 `superwisdom-deploy/v1` 契约。不兼容的变更会使用新的
+URL 命名空间，不会静默改变已有版本的含义。
 
 ## 本地开发
 

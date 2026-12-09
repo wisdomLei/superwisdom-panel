@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -27,6 +28,40 @@ func TestLoadDir(t *testing.T) {
 	}
 	if snapshot.Services[0].Manifest.ID != "sample-app" || snapshot.Services[1].Manifest.ID != "zebra" {
 		t.Fatalf("services are not sorted by name: %#v", snapshot.Services)
+	}
+}
+
+func TestLoadDirResolvesControlForCurrentPlatform(t *testing.T) {
+	dir := t.TempDir()
+	const payload = `{
+  "schemaVersion": 2,
+  "id": "sample-app",
+  "name": "Sample App",
+  "homepage": "https://sample.panel.example.com",
+  "control": {
+    "type": "service",
+    "actions": ["start"],
+    "windows": {"service": "SuperWisdom.SampleApp"},
+    "linux": {"unit": "superwisdom-sample-app.service"}
+  }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "sample-app.json"), []byte(payload), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := LoadDir(dir)
+	if len(snapshot.Errors) != 0 || len(snapshot.Services) != 1 {
+		t.Fatalf("snapshot = %#v", snapshot)
+	}
+	control := snapshot.Services[0].Manifest.Control
+	want := ""
+	switch runtime.GOOS {
+	case "windows":
+		want = "SuperWisdom.SampleApp"
+	case "linux":
+		want = "superwisdom-sample-app.service"
+	}
+	if control.Service != want || control.ServiceAvailable != (want != "") {
+		t.Fatalf("resolved control = %#v, want service %q", control, want)
 	}
 }
 

@@ -237,7 +237,7 @@ func (m *Manager) Info(ctx context.Context, id string, refreshSize bool) (Info, 
 
 	inspection := m.inspectDirectory(item.Management.Directory)
 	root := m.matchManagedRoot(inspection.Clean)
-	protected := m.isProtected(item.Control.Target)
+	protected := m.isProtected(item.Control.Service)
 	operation, err := m.loadOperation(item.ID)
 	if err != nil {
 		return Info{}, err
@@ -269,7 +269,7 @@ func (m *Manager) Info(ctx context.Context, id string, refreshSize bool) (Info, 
 		Size:                 m.activeDirectorySize(inspection, refreshSize),
 		ManagedRoot:          root,
 		QuarantineRoot:       inspection.QuarantineRoot,
-		Target:               item.Control.Target,
+		Target:               item.Control.Service,
 		Protected:            protected,
 		Logs:                 LogsInfo{Declared: item.Management.Logs != nil},
 		Uninstall:            uninstall,
@@ -398,7 +398,7 @@ func (m *Manager) uninstallAvailability(
 		if inspection.ReparsePoint {
 			return false, "项目目录或其上级包含符号链接、junction 或其他重解析点", false
 		}
-		available, reason := availableServiceState(m.control.Status(ctx, item.Control.Target), false)
+		available, reason := availableServiceState(m.control.Status(ctx, item.Control.Service), false)
 		return available, reason, false
 	}
 
@@ -417,7 +417,7 @@ func (m *Manager) uninstallAvailability(
 		return false, "项目目录和隔离目录都不存在，请人工检查", true
 	}
 
-	status := m.control.Status(ctx, item.Control.Target)
+	status := m.control.Status(ctx, item.Control.Service)
 	if originalExists {
 		if inspection.ReparsePoint {
 			return false, "项目目录或其上级包含符号链接、junction 或其他重解析点", false

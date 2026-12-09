@@ -12,11 +12,19 @@ import (
 	"strings"
 )
 
-const SchemaVersion = 1
+const (
+	// SchemaVersionV1 is the frozen Windows-only manifest contract.
+	SchemaVersionV1 = 1
+	// SchemaVersionV2 declares platform-specific service control.
+	SchemaVersionV2 = 2
+	// SchemaVersion is the version generated for new manifests.
+	SchemaVersion = SchemaVersionV2
+)
 
 var (
 	idPattern      = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
 	servicePattern = regexp.MustCompile(`^SuperWisdom\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	unitPattern    = regexp.MustCompile(`^superwisdom-[a-z0-9][a-z0-9._-]{0,63}\.service$`)
 	tagPattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	actionSet      = map[string]struct{}{
 		"start":   {},
@@ -43,9 +51,33 @@ type Manifest struct {
 }
 
 type Control struct {
-	Type    string   `json:"type,omitempty"`
-	Target  string   `json:"target,omitempty"`
-	Actions []string `json:"actions,omitempty"`
+	// Type is "none", "windows-service" (v1), or "service" (v2).
+	Type string `json:"type,omitempty"`
+	// Target is the v1 Windows service name. It is kept for serialization and
+	// display; runtime code uses Service instead.
+	Target  string      `json:"target,omitempty"`
+	Actions []string    `json:"actions,omitempty"`
+	Windows *ControlRef `json:"windows,omitempty"`
+	Linux   *ControlRef `json:"linux,omitempty"`
+
+	// Service is the control target resolved for the current platform. It is
+	// never serialized.
+	Service string `json:"-"`
+	// ServiceAvailable reports whether Service is declared for this platform.
+	ServiceAvailable bool `json:"-"`
+}
+
+// ControlRef holds the platform-specific control target. Windows uses Service
+// and Linux uses Unit; validation rejects the field that does not belong to the
+// platform.
+type ControlRef struct {
+	Service string `json:"service,omitempty"`
+	Unit    string `json:"unit,omitempty"`
+}
+
+// IsService reports whether the control block declares service control.
+func (c Control) IsService() bool {
+	return c.Type == "windows-service" || c.Type == "service"
 }
 
 type Runtime struct {
@@ -140,6 +172,14 @@ func (m *Manifest) Normalize() {
 	m.Health = strings.TrimSpace(m.Health)
 	m.Control.Type = strings.ToLower(strings.TrimSpace(m.Control.Type))
 	m.Control.Target = strings.TrimSpace(m.Control.Target)
+	if m.Control.Windows != nil {
+		m.Control.Windows.Service = strings.TrimSpace(m.Control.Windows.Service)
+		m.Control.Windows.Unit = strings.TrimSpace(m.Control.Windows.Unit)
+	}
+	if m.Control.Linux != nil {
+		m.Control.Linux.Service = strings.TrimSpace(m.Control.Linux.Service)
+		m.Control.Linux.Unit = strings.TrimSpace(m.Control.Linux.Unit)
+	}
 	if m.Control.Type == "" {
 		m.Control.Type = "none"
 	}
@@ -163,11 +203,17 @@ func (m *Manifest) Normalize() {
 func (m Manifest) Validate() error {
 	var errs ValidationErrors
 
-	if m.SchemaVersion != SchemaVersion {
+	switch m.SchemaVersion {
+	case SchemaVersionV1:
+		errs = append(errs, m.validateControlV1()...)
+	case SchemaVersionV2:
+		errs = append(errs, m.validateControlV2()...)
+	default:
 		errs = append(errs, ValidationError{
 			Field:   "schemaVersion",
-			Message: fmt.Sprintf("must be %d", SchemaVersion),
+			Message: "must be 1 or 2",
 		})
+		errs = append(errs, m.validateControlV2()...)
 	}
 	if !idPattern.MatchString(m.ID) {
 		errs = append(errs, ValidationError{
@@ -216,51 +262,11 @@ func (m Manifest) Validate() error {
 		seenTags[tag] = struct{}{}
 	}
 
-	switch m.Control.Type {
-	case "none":
-		if m.Control.Target != "" {
-			errs = append(errs, ValidationError{Field: "control.target", Message: "must be empty when control.type is none"})
-		}
-		if len(m.Control.Actions) != 0 {
-			errs = append(errs, ValidationError{Field: "control.actions", Message: "must be empty when control.type is none"})
-		}
-	case "windows-service":
-		if !servicePattern.MatchString(m.Control.Target) {
-			errs = append(errs, ValidationError{
-				Field:   "control.target",
-				Message: "must be a SuperWisdom.* Windows service name",
-			})
-		}
-		if len(m.Control.Actions) == 0 {
-			errs = append(errs, ValidationError{
-				Field:   "control.actions",
-				Message: "must contain at least one action",
-			})
-		}
-		seen := make(map[string]struct{}, len(m.Control.Actions))
-		for i, action := range m.Control.Actions {
-			field := fmt.Sprintf("control.actions[%d]", i)
-			if _, ok := actionSet[action]; !ok {
-				errs = append(errs, ValidationError{Field: field, Message: "must be start, stop, or restart"})
-				continue
-			}
-			if _, ok := seen[action]; ok {
-				errs = append(errs, ValidationError{Field: field, Message: "duplicate action"})
-			}
-			seen[action] = struct{}{}
-		}
-	default:
-		errs = append(errs, ValidationError{
-			Field:   "control.type",
-			Message: "must be none or windows-service",
-		})
-	}
-
 	if m.Management != nil {
-		if m.Control.Type != "windows-service" {
+		if !m.Control.IsService() {
 			errs = append(errs, ValidationError{
 				Field:   "management",
-				Message: "may only be used with control.type windows-service",
+				Message: "may only be used with control.type windows-service or service",
 			})
 		}
 		if err := validateManagementDirectory(m.Management.Directory); err != "" {
@@ -293,6 +299,149 @@ func (m Manifest) Validate() error {
 		return errs
 	}
 	return nil
+}
+
+func (m Manifest) validateControlV1() ValidationErrors {
+	var errs ValidationErrors
+	if m.Control.Windows != nil {
+		errs = append(errs, ValidationError{Field: "control.windows", Message: "is not allowed when schemaVersion is 1"})
+	}
+	if m.Control.Linux != nil {
+		errs = append(errs, ValidationError{Field: "control.linux", Message: "is not allowed when schemaVersion is 1"})
+	}
+
+	switch m.Control.Type {
+	case "none":
+		if m.Control.Target != "" {
+			errs = append(errs, ValidationError{Field: "control.target", Message: "must be empty when control.type is none"})
+		}
+		if len(m.Control.Actions) != 0 {
+			errs = append(errs, ValidationError{Field: "control.actions", Message: "must be empty when control.type is none"})
+		}
+	case "windows-service":
+		if !servicePattern.MatchString(m.Control.Target) {
+			errs = append(errs, ValidationError{
+				Field:   "control.target",
+				Message: "must be a SuperWisdom.* Windows service name",
+			})
+		}
+		errs = append(errs, validateActions(m.Control.Actions)...)
+	default:
+		errs = append(errs, ValidationError{
+			Field:   "control.type",
+			Message: "must be none or windows-service",
+		})
+	}
+	return errs
+}
+
+func (m Manifest) validateControlV2() ValidationErrors {
+	var errs ValidationErrors
+	if m.Control.Target != "" {
+		errs = append(errs, ValidationError{
+			Field:   "control.target",
+			Message: "must not be set when schemaVersion is 2; declare control.windows.service instead",
+		})
+	}
+
+	switch m.Control.Type {
+	case "none":
+		if len(m.Control.Actions) != 0 {
+			errs = append(errs, ValidationError{Field: "control.actions", Message: "must be empty when control.type is none"})
+		}
+		if m.Control.Windows != nil {
+			errs = append(errs, ValidationError{Field: "control.windows", Message: "must be empty when control.type is none"})
+		}
+		if m.Control.Linux != nil {
+			errs = append(errs, ValidationError{Field: "control.linux", Message: "must be empty when control.type is none"})
+		}
+	case "service":
+		if m.Control.Windows == nil && m.Control.Linux == nil {
+			errs = append(errs, ValidationError{
+				Field:   "control",
+				Message: "must declare control.windows, control.linux, or both when control.type is service",
+			})
+		}
+		if m.Control.Windows != nil {
+			if m.Control.Windows.Unit != "" {
+				errs = append(errs, ValidationError{
+					Field:   "control.windows.unit",
+					Message: "is not allowed; use control.windows.service",
+				})
+			}
+			if !servicePattern.MatchString(m.Control.Windows.Service) {
+				errs = append(errs, ValidationError{
+					Field:   "control.windows.service",
+					Message: "must be a SuperWisdom.* Windows service name",
+				})
+			}
+		}
+		if m.Control.Linux != nil {
+			if m.Control.Linux.Service != "" {
+				errs = append(errs, ValidationError{
+					Field:   "control.linux.service",
+					Message: "is not allowed; use control.linux.unit",
+				})
+			}
+			if !unitPattern.MatchString(m.Control.Linux.Unit) {
+				errs = append(errs, ValidationError{
+					Field:   "control.linux.unit",
+					Message: "must be a superwisdom-*.service systemd unit",
+				})
+			}
+		}
+		errs = append(errs, validateActions(m.Control.Actions)...)
+	default:
+		errs = append(errs, ValidationError{
+			Field:   "control.type",
+			Message: "must be none or service",
+		})
+	}
+	return errs
+}
+
+func validateActions(actions []string) ValidationErrors {
+	var errs ValidationErrors
+	if len(actions) == 0 {
+		return ValidationErrors{{Field: "control.actions", Message: "must contain at least one action"}}
+	}
+	seen := make(map[string]struct{}, len(actions))
+	for i, action := range actions {
+		field := fmt.Sprintf("control.actions[%d]", i)
+		if _, ok := actionSet[action]; !ok {
+			errs = append(errs, ValidationError{Field: field, Message: "must be start, stop, or restart"})
+			continue
+		}
+		if _, ok := seen[action]; ok {
+			errs = append(errs, ValidationError{Field: field, Message: "duplicate action"})
+		}
+		seen[action] = struct{}{}
+	}
+	return errs
+}
+
+// Resolve fills Control.Service and Control.ServiceAvailable for goos. A
+// manifest that declares no target for the running platform leaves the service
+// empty so callers can show control as unavailable instead of failing.
+func (m *Manifest) Resolve(goos string) {
+	m.Control.Service = ""
+	m.Control.ServiceAvailable = false
+	switch goos {
+	case "windows":
+		switch m.Control.Type {
+		case "windows-service":
+			m.Control.Service = m.Control.Target
+		case "service":
+			if m.Control.Windows != nil {
+				m.Control.Service = m.Control.Windows.Service
+			}
+		}
+	case "linux":
+		if m.Control.Type == "service" && m.Control.Linux != nil {
+			m.Control.Service = m.Control.Linux.Unit
+		}
+	}
+	m.Control.ServiceAvailable = m.Control.Service != ""
 }
 
 func validateManagementDirectory(raw string) string {

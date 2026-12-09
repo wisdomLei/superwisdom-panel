@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -125,5 +126,10 @@ func loadFile(path string) (manifest.Manifest, error) {
 	if info.Size() > 1<<20 {
 		return manifest.Manifest{}, errors.New("manifest exceeds 1 MiB")
 	}
-	return manifest.Decode(file)
+	item, err := manifest.Decode(file)
+	if err != nil {
+		return manifest.Manifest{}, err
+	}
+	item.Resolve(runtime.GOOS)
+	return item, nil
 }

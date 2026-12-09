@@ -815,7 +815,7 @@ func winSWEnvironmentWithSuperWisdomLogs(values map[string]string) []winSWEnviro
 
 func (m *Manager) publishManifest(record jobRecord, release Release) error {
 	item := manifest.Manifest{
-		SchemaVersion: manifest.SchemaVersion,
+		SchemaVersion: manifest.SchemaVersionV1,
 		ID:            release.ID,
 		Name:          release.Name,
 		Description:   release.Description,

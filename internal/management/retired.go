@@ -810,7 +810,7 @@ func (m *Manager) retiredActiveConflict(operation *operationRecord) (string, err
 	loaded := registry.LoadDir(m.servicesDir)
 	for _, service := range loaded.Services {
 		if strings.EqualFold(service.Manifest.ID, operation.ID) ||
-			strings.EqualFold(service.Manifest.Control.Target, operation.Target) {
+			strings.EqualFold(service.Manifest.Control.Service, operation.Target) {
 			return "同一服务或 Windows 服务目标仍有活动清单，不能永久删除", nil
 		}
 	}

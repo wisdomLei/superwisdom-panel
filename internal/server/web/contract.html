@@ -51,13 +51,13 @@
 
   <main class="page-shell">
     <section class="contract-hero">
-      <p class="eyebrow"><span class="pulse-dot"></span>SUPERWISDOM CONTRACT · 1.10.0</p>
+      <p class="eyebrow"><span class="pulse-dot"></span>SUPERWISDOM CONTRACT · v1 · v2</p>
       <h1>服务接入契约</h1>
-      <p>项目通过 <code>&lt;id&gt;.json</code> 清单注册；清单是唯一事实来源。发布、校验和移除都不需要重启面板。</p>
+      <p>项目通过 <code>&lt;id&gt;.json</code> 清单注册；清单是唯一事实来源。v2 可在一份清单里同时声明 Windows 服务和 Linux systemd unit；v1 继续可用。</p>
       <div class="hero-actions">
-        <a class="button button-primary" href="/contract/v1/template.zip" download>下载 v1 接入包</a>
-        <a class="button button-quiet" href="/contract/v1/schema.json" target="_blank" rel="noopener">JSON Schema</a>
-        <a class="button button-quiet" href="/contract/v1/openapi.json" target="_blank" rel="noopener">API 描述</a>
+        <a class="button button-primary" href="/contract/v2/template.zip" download>下载 v2 接入包</a>
+        <a class="button button-quiet" href="/contract/v2/schema.json" target="_blank" rel="noopener">v2 JSON Schema</a>
+        <a class="button button-quiet" href="/contract/v1/template.zip" download>下载 v1 接入包</a>
       </div>
     </section>
 
@@ -99,6 +99,24 @@ swpctl publish -file sample-app.json `
 }</code></pre>
         <p><code>logs.directory</code> 必须是项目内相对路径。日志查看仅限管理员，最多 200 个文件、300 行和末尾 512 KiB；v1 不提供下载、删除、搜索或编码切换。管理员可以从服务详情执行维护清理：清空日志文件内容（保留文件）、删除失败部署记录和旧数据备份；该操作需要输入服务 ID、启用控制并写入审计。</p>
         <p>卸载只停止服务、移动目录、注销服务并归档清单。文件进入同卷 <code>_superwisdom-retired\&lt;id&gt;-&lt;UTC&gt;</code>，固定保留 7 天后自动永久删除；管理员也可在记录详情中再次确认并立即删除。安全校验失败时文件保留并标记为自动回收受阻。</p>
+      </article>
+
+      <article class="contract-card">
+        <h2>v2 双平台控制</h2>
+        <p>只有 v2 的 <code>control.type = "service"</code> 支持在 <code>windows</code> 与 <code>linux</code> 中同时声明控制目标；面板按自身平台解析可用目标，未声明的平台显示为不可控制，不会报错。v1 的 <code>windows-service</code> + <code>target</code> 保持冻结。</p>
+        <pre class="code-block"><code>"schemaVersion": 2,
+"control": {
+  "type": "service",
+  "actions": ["start", "stop", "restart"],
+  "windows": { "service": "SuperWisdom.SampleApp" },
+  "linux":   { "unit": "superwisdom-sample-app.service" }
+}</code></pre>
+        <div class="download-list">
+          <a href="/contract/v2/template.zip"><span>v2 template.zip</span><span>全部文件</span></a>
+          <a href="/contract/v2/schema.json"><span>v2 schema.json</span><span>JSON Schema</span></a>
+          <a href="/contract/v2/template.json"><span>v2 template.json</span><span>清单示例</span></a>
+          <a href="/contract/v2/version"><span>v2 version</span><span>契约版本</span></a>
+        </div>
       </article>
 
       <article class="contract-card">

@@ -13,40 +13,58 @@ import (
 )
 
 func TestTemplateZip(t *testing.T) {
-	data, err := TemplateZip()
-	if err != nil {
-		t.Fatalf("TemplateZip() error = %v", err)
+	tests := []struct {
+		version string
+		want    string
+	}{
+		{version: V1, want: VersionV1},
+		{version: V2, want: Version},
 	}
-	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		t.Fatalf("open zip: %v", err)
-	}
+	for _, test := range tests {
+		t.Run(test.version, func(t *testing.T) {
+			data, err := TemplateZip(test.version)
+			if err != nil {
+				t.Fatalf("TemplateZip(%s) error = %v", test.version, err)
+			}
+			reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+			if err != nil {
+				t.Fatalf("open zip: %v", err)
+			}
+			prefix := "superwisdom-contract-" + test.version + "/"
 
-	files := make(map[string][]byte, len(reader.File))
-	for _, file := range reader.File {
-		if !strings.HasPrefix(file.Name, "superwisdom-contract-v1/") {
-			t.Fatalf("unexpected zip entry %q", file.Name)
-		}
-		handle, err := file.Open()
-		if err != nil {
-			t.Fatalf("open %s: %v", file.Name, err)
-		}
-		var content bytes.Buffer
-		if _, err := content.ReadFrom(handle); err != nil {
-			handle.Close()
-			t.Fatalf("read %s: %v", file.Name, err)
-		}
-		handle.Close()
-		files[strings.TrimPrefix(file.Name, "superwisdom-contract-v1/")] = content.Bytes()
-	}
+			files := make(map[string][]byte, len(reader.File))
+			for _, file := range reader.File {
+				if !strings.HasPrefix(file.Name, prefix) {
+					t.Fatalf("unexpected zip entry %q", file.Name)
+				}
+				handle, err := file.Open()
+				if err != nil {
+					t.Fatalf("open %s: %v", file.Name, err)
+				}
+				var content bytes.Buffer
+				if _, err := content.ReadFrom(handle); err != nil {
+					handle.Close()
+					t.Fatalf("read %s: %v", file.Name, err)
+				}
+				handle.Close()
+				files[strings.TrimPrefix(file.Name, prefix)] = content.Bytes()
+			}
 
-	for _, name := range Files() {
-		if _, ok := files[name]; !ok {
-			t.Errorf("zip is missing %s", name)
-		}
+			for _, name := range Files(test.version) {
+				if _, ok := files[name]; !ok {
+					t.Errorf("zip is missing %s", name)
+				}
+			}
+			if got := strings.TrimSpace(string(files["version"])); got != test.want {
+				t.Fatalf("version file = %q, want %q", got, test.want)
+			}
+		})
 	}
-	if got := strings.TrimSpace(string(files["version"])); got != Version {
-		t.Fatalf("version file = %q, constant = %q", got, Version)
+}
+
+func TestTemplateZipRejectsUnknownVersion(t *testing.T) {
+	if _, err := TemplateZip("v9"); err == nil {
+		t.Fatal("TemplateZip(v9) error = nil")
 	}
 }
 
@@ -81,8 +99,8 @@ func TestOpenAPIIncludesCurrentEndpoints(t *testing.T) {
 	if err := json.Unmarshal(data, &document); err != nil {
 		t.Fatalf("decode openapi.json: %v", err)
 	}
-	if document.Info.Version != Version {
-		t.Fatalf("openapi version = %q, contract version = %q", document.Info.Version, Version)
+	if document.Info.Version != VersionV1 {
+		t.Fatalf("openapi version = %q, contract version = %q", document.Info.Version, VersionV1)
 	}
 	for _, endpoint := range []string{
 		"/api/retired-services",

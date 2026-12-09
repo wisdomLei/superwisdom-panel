@@ -14,10 +14,19 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
-type windowsManager struct{}
+type windowsManager struct {
+	prefix string
+}
 
-func newPlatformManager() Manager {
-	return windowsManager{}
+func defaultPrefix() string {
+	return "SuperWisdom."
+}
+
+func newPlatformManager(prefix string) Manager {
+	if prefix == "" {
+		prefix = defaultPrefix()
+	}
+	return windowsManager{prefix: prefix}
 }
 
 func (windowsManager) Available() bool {
@@ -37,9 +46,9 @@ func (windowsManager) Status(_ context.Context, serviceName string) Status {
 	return status
 }
 
-func (windowsManager) Execute(ctx context.Context, serviceName string, action Action, timeout time.Duration) (Status, error) {
-	if !strings.HasPrefix(serviceName, "SuperWisdom.") {
-		return Status{}, errors.New("refusing to control a service outside the SuperWisdom.* namespace")
+func (m windowsManager) Execute(ctx context.Context, serviceName string, action Action, timeout time.Duration) (Status, error) {
+	if !strings.HasPrefix(serviceName, m.prefix) {
+		return Status{}, fmt.Errorf("refusing to control a service outside the %s* namespace", m.prefix)
 	}
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -89,9 +98,9 @@ func (windowsManager) Execute(ctx context.Context, serviceName string, action Ac
 	return status, nil
 }
 
-func (windowsManager) Delete(_ context.Context, serviceName string) error {
-	if !strings.HasPrefix(serviceName, "SuperWisdom.") {
-		return errors.New("refusing to delete a service outside the SuperWisdom.* namespace")
+func (m windowsManager) Delete(_ context.Context, serviceName string) error {
+	if !strings.HasPrefix(serviceName, m.prefix) {
+		return fmt.Errorf("refusing to delete a service outside the %s* namespace", m.prefix)
 	}
 	connection, err := mgr.Connect()
 	if err != nil {
