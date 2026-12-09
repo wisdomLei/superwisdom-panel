@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
 )
 
 const stateFileVersion = 1
@@ -148,7 +148,7 @@ func newToken() (value, id, hash string, err error) {
 	if _, err = rand.Read(buffer); err != nil {
 		return "", "", "", err
 	}
-	value = "atlas_dep_" + base64.RawURLEncoding.EncodeToString(buffer)
+	value = "superwisdom_dep_" + base64.RawURLEncoding.EncodeToString(buffer)
 	idBuffer := make([]byte, 8)
 	if _, err = rand.Read(idBuffer); err != nil {
 		return "", "", "", err

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const CookieName = "atlas_session"
+const CookieName = "superwisdom_session"
 
 var (
 	ErrDisabled           = errors.New("login is not configured")

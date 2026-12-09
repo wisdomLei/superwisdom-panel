@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
 )
 
 type testControl struct {
@@ -46,7 +46,7 @@ func newDeploymentFixture(t *testing.T) deploymentFixture {
 	t.Helper()
 	root := t.TempDir()
 	servicesDir := filepath.Join(root, "services.d")
-	deployRoot := filepath.Join(root, "AtlasApps")
+	deployRoot := filepath.Join(root, "SuperWisdomApps")
 	stateDir := filepath.Join(root, "state")
 	for _, directory := range []string{servicesDir, deployRoot} {
 		if err := os.MkdirAll(directory, 0o750); err != nil {
@@ -66,11 +66,11 @@ func newDeploymentFixture(t *testing.T) deploymentFixture {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"Atlas.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx"},
 		WinSWExe:          winsw,
 		StateDir:          stateDir,
 		Control:           controlManager,
-		IngressDomain:     "atlas.example.com",
+		IngressDomain:     "panel.example.com",
 		AvailableDisk: func(string) (uint64, error) {
 			return 1 << 40, nil
 		},
@@ -195,7 +195,7 @@ func TestDeploymentRejectsProtectedAndBusyApprovals(t *testing.T) {
 	fixture := newDeploymentFixture(t)
 	protected := validSourceRelease()
 	protected.ID = "protected-app"
-	protected.Service.Name = "Atlas.Console"
+	protected.Service.Name = "SuperWisdom.Panel"
 	projectRoot := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(projectRoot, "dist"), 0o750); err != nil {
 		t.Fatal(err)

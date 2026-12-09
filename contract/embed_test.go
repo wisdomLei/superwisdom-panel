@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"atlas.local/atlas-console/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
 )
 
 func TestTemplateZip(t *testing.T) {
@@ -24,7 +24,7 @@ func TestTemplateZip(t *testing.T) {
 
 	files := make(map[string][]byte, len(reader.File))
 	for _, file := range reader.File {
-		if !strings.HasPrefix(file.Name, "atlas-contract-v1/") {
+		if !strings.HasPrefix(file.Name, "superwisdom-contract-v1/") {
 			t.Fatalf("unexpected zip entry %q", file.Name)
 		}
 		handle, err := file.Open()
@@ -37,7 +37,7 @@ func TestTemplateZip(t *testing.T) {
 			t.Fatalf("read %s: %v", file.Name, err)
 		}
 		handle.Close()
-		files[strings.TrimPrefix(file.Name, "atlas-contract-v1/")] = content.Bytes()
+		files[strings.TrimPrefix(file.Name, "superwisdom-contract-v1/")] = content.Bytes()
 	}
 
 	for _, name := range Files() {
@@ -51,7 +51,7 @@ func TestTemplateZip(t *testing.T) {
 }
 
 func TestDeployTemplateMatchesReleaseContract(t *testing.T) {
-	data, err := fs.ReadFile(FS, path.Join("v1", "atlas.deploy.template.json"))
+	data, err := fs.ReadFile(FS, path.Join("v1", "superwisdom.deploy.template.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

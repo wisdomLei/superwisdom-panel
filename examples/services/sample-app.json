@@ -1,11 +1,11 @@
 {
-  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "$schema": "https://panel.example.com/contract/v1/schema.json",
   "schemaVersion": 1,
   "id": "sample-app",
   "name": "Sample App",
   "description": "示例服务的清单描述。",
-  "homepage": "https://sample.atlas.example.com",
-  "icon": "https://sample.atlas.example.com/favicon.svg",
+  "homepage": "https://sample.panel.example.com",
+  "icon": "https://sample.panel.example.com/favicon.svg",
   "tags": [
     "photos",
     "family"
@@ -14,7 +14,7 @@
   "health": "http://127.0.0.1:32683/api/health",
   "control": {
     "type": "windows-service",
-    "target": "Atlas.SampleApp",
+    "target": "SuperWisdom.SampleApp",
     "actions": [
       "start",
       "stop",

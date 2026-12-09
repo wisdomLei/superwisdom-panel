@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"atlas.local/atlas-console/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
 )
 
 const (

@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
 )
 
-// Uninstall quarantines a project directory and removes its Atlas.* Windows
+// Uninstall quarantines a project directory and removes its SuperWisdom.* Windows
 // service and manifest. It never deletes project files and never executes
 // commands supplied by a manifest.
 func (m *Manager) Uninstall(
@@ -250,7 +250,7 @@ func (m *Manager) reconcileMissingManifest(
 	setStep(record, StepStop, StepSkipped, "Windows 服务已不存在", now)
 	setStep(record, StepMove, StepSucceeded, "项目目录已位于隔离区", now)
 	setStep(record, StepDelete, StepSucceeded, "Windows 服务已注销", now)
-	setStep(record, StepIngress, StepSkipped, "没有需要移除的 Atlas 站点", now)
+	setStep(record, StepIngress, StepSkipped, "没有需要移除的 SuperWisdom 站点", now)
 	setStep(record, StepArchive, StepSucceeded, "清单已归档", now)
 	record.State = OperationCompleted
 	record.Error = ""
@@ -359,7 +359,7 @@ func (m *Manager) runUninstall(
 					ingressErr,
 				)
 			}
-			message := "没有需要移除的 Atlas 站点"
+			message := "没有需要移除的 SuperWisdom 站点"
 			if change.Changed {
 				message = "已移除 nginx 站点并重新加载"
 			}

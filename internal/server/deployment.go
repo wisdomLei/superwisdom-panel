@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
 )
 
 const uploadReadTimeout = 10 * time.Minute
@@ -44,7 +44,7 @@ func (s *Server) agentUploadDeployment(writer http.ResponseWriter, request *http
 		writeError(writer, http.StatusServiceUnavailable, "deployment_disabled", "部署功能未启用")
 		return
 	}
-	serviceID := strings.TrimSpace(request.Header.Get("X-Atlas-Service-ID"))
+	serviceID := strings.TrimSpace(request.Header.Get("X-SuperWisdom-Service-ID"))
 	token, ok := bearerToken(request)
 	if !ok {
 		writeError(writer, http.StatusUnauthorized, "authentication_required", "缺少部署令牌")
@@ -58,7 +58,7 @@ func (s *Server) agentUploadDeployment(writer http.ResponseWriter, request *http
 		writeError(writer, http.StatusUnsupportedMediaType, "zip_required", "发布包必须使用 application/zip")
 		return
 	}
-	packageHash := strings.TrimSpace(request.Header.Get("X-Atlas-Package-SHA256"))
+	packageHash := strings.TrimSpace(request.Header.Get("X-SuperWisdom-Package-SHA256"))
 	if !looksLikeSHA256(packageHash) {
 		writeError(writer, http.StatusBadRequest, "invalid_hash", "请求必须提供发布包的 SHA-256")
 		return
@@ -90,7 +90,7 @@ func (s *Server) agentGetDeployment(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusServiceUnavailable, "deployment_disabled", "部署功能未启用")
 		return
 	}
-	serviceID := strings.TrimSpace(request.Header.Get("X-Atlas-Service-ID"))
+	serviceID := strings.TrimSpace(request.Header.Get("X-SuperWisdom-Service-ID"))
 	token, ok := bearerToken(request)
 	if !ok {
 		writeError(writer, http.StatusUnauthorized, "authentication_required", "缺少部署令牌")

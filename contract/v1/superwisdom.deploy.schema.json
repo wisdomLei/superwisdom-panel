@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://atlas.example.com/contract/v1/atlas.deploy.schema.json",
-  "title": "Atlas Local Push Deployment v1",
-  "description": "Build and packaging contract read by atlasctl on the development machine. Uploaded release.json files are sanitized and do not contain build.",
+  "$id": "https://panel.example.com/contract/v1/superwisdom.deploy.schema.json",
+  "title": "SuperWisdom Local Push Deployment v1",
+  "description": "Build and packaging contract read by swpctl on the development machine. Uploaded release.json files are sanitized and do not contain build.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "contract": {
-      "const": "atlas-deploy/v1"
+      "const": "superwisdom-deploy/v1"
     },
     "id": {
       "type": "string",
@@ -160,7 +160,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "pattern": "^Atlas\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          "pattern": "^SuperWisdom\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
         },
         "entrypoint": {
           "type": "string",

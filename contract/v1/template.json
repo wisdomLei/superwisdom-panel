@@ -1,11 +1,11 @@
 {
-  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "$schema": "https://panel.example.com/contract/v1/schema.json",
   "schemaVersion": 1,
   "id": "example-service",
   "name": "Example Service",
   "description": "Replace this description with a short explanation of the service.",
-  "homepage": "https://example-service.atlas.example.com",
-  "icon": "https://example-service.atlas.example.com/favicon.svg",
+  "homepage": "https://example-service.panel.example.com",
+  "icon": "https://example-service.panel.example.com/favicon.svg",
   "tags": [
     "example",
     "internal"
@@ -14,7 +14,7 @@
   "health": "http://127.0.0.1:32683/healthz",
   "control": {
     "type": "windows-service",
-    "target": "Atlas.ExampleService",
+    "target": "SuperWisdom.ExampleService",
     "actions": [
       "start",
       "stop",
@@ -22,7 +22,7 @@
     ]
   },
   "management": {
-    "directory": "D:\\AtlasApps\\example-service",
+    "directory": "D:\\SuperWisdomApps\\example-service",
     "logs": {
       "directory": "logs"
     }

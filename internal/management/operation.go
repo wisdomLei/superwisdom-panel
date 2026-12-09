@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
 )
 
 const operationRecordVersion = 1

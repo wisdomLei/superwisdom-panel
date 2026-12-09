@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"atlas.local/atlas-console/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
 )
 
 type fakeIngress struct {

@@ -12,7 +12,7 @@ import (
 
 const Version = "1.10.0"
 
-//go:embed v1/schema.json v1/template.json v1/atlas.deploy.schema.json v1/atlas.deploy.template.json v1/winsw-template.xml v1/openapi.json v1/README.md v1/version
+//go:embed v1/schema.json v1/template.json v1/superwisdom.deploy.schema.json v1/superwisdom.deploy.template.json v1/winsw-template.xml v1/openapi.json v1/README.md v1/version
 var FS embed.FS
 
 var (
@@ -24,8 +24,8 @@ var (
 func Files() []string {
 	return []string{
 		"README.md",
-		"atlas.deploy.schema.json",
-		"atlas.deploy.template.json",
+		"superwisdom.deploy.schema.json",
+		"superwisdom.deploy.template.json",
 		"openapi.json",
 		"schema.json",
 		"template.json",
@@ -45,7 +45,7 @@ func TemplateZip() ([]byte, error) {
 				return
 			}
 			header := &zip.FileHeader{
-				Name:   "atlas-contract-v1/" + name,
+				Name:   "superwisdom-contract-v1/" + name,
 				Method: zip.Deflate,
 			}
 			header.SetMode(0o644)

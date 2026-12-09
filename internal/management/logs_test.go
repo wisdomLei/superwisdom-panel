@@ -13,7 +13,7 @@ import (
 
 func configureLogs(t *testing.T, f *fixture, directory string) {
 	t.Helper()
-	writeManifest(t, f.servicesDir, "sample-app", f.project, true, "Atlas.SampleApp")
+	writeManifest(t, f.servicesDir, "sample-app", f.project, true, "SuperWisdom.SampleApp")
 	path := filepath.Join(f.servicesDir, "sample-app.json")
 	data, err := os.ReadFile(path)
 	if err != nil {

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <service>
-  <id>Atlas.SampleApp</id>
-  <name>Atlas Sample App</name>
-  <description>Sample App FastAPI backend managed by Atlas Console.</description>
+  <id>SuperWisdom.SampleApp</id>
+  <name>SuperWisdom Sample App</name>
+  <description>Sample App FastAPI backend managed by SuperWisdom panel.</description>
 
   <executable>D:\sample-app\.venv\Scripts\python.exe</executable>
   <arguments>-m uvicorn main:app --host 127.0.0.1 --port 8001</arguments>

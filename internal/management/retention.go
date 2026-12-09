@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
 )
 
 const defaultRetentionSweepInterval = time.Hour

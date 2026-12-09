@@ -13,7 +13,7 @@ func validSourceRelease() Release {
 		Version:     "1.2.3",
 		Name:        "Sample App",
 		Description: "test fixture",
-		Homepage:    "https://sample.atlas.example.com",
+		Homepage:    "https://sample.panel.example.com",
 		Health:      "http://127.0.0.1:32123/healthz",
 		Build: &BuildSpec{
 			Command: "go",
@@ -21,17 +21,17 @@ func validSourceRelease() Release {
 		},
 		Package: PackageSpec{Include: []string{"dist/**"}},
 		Service: ServiceSpec{
-			Name:             "Atlas.Sample",
+			Name:             "SuperWisdom.Sample",
 			Entrypoint:       "dist/sample.exe",
 			WorkingDirectory: ".",
 			Environment: map[string]string{
-				"ATLAS_ENV_FILE": `D:\AtlasApps\sample\config\app.env`,
+				"SWP_ENV_FILE": `D:\SuperWisdomApps\sample\config\app.env`,
 			},
 			Arguments: []string{"--listen", "127.0.0.1:32123"},
 		},
 		Backup: BackupSpec{Mode: "copy"},
 		Ingress: &IngressSpec{
-			Host:     "sample.atlas.example.com",
+			Host:     "sample.panel.example.com",
 			Upstream: "127.0.0.1:32123",
 		},
 	}
@@ -68,11 +68,11 @@ func TestReleaseValidateAndSanitize(t *testing.T) {
 	if parsed.Backup.Mode != "copy" || BackupKeep(parsed) != 2 {
 		t.Fatalf("backup defaults not preserved: %#v", parsed.Backup)
 	}
-	if got := parsed.Service.Environment["ATLAS_ENV_FILE"]; got != `D:\AtlasApps\sample\config\app.env` {
+	if got := parsed.Service.Environment["SWP_ENV_FILE"]; got != `D:\SuperWisdomApps\sample\config\app.env` {
 		t.Fatalf("environment was not preserved: %q", got)
 	}
-	sanitized.Service.Environment["ATLAS_ENV_FILE"] = "changed"
-	if item.Service.Environment["ATLAS_ENV_FILE"] == "changed" {
+	sanitized.Service.Environment["SWP_ENV_FILE"] = "changed"
+	if item.Service.Environment["SWP_ENV_FILE"] == "changed" {
 		t.Fatal("Sanitized() did not deep-copy service.environment")
 	}
 }
@@ -135,7 +135,7 @@ func TestReleaseValidationRejectsUnsafeInputs(t *testing.T) {
 		{
 			name: "reserved log environment",
 			change: func(item *Release) {
-				item.Service.Environment = map[string]string{"atlas_log_dir": `D:\elsewhere`}
+				item.Service.Environment = map[string]string{"swp_log_dir": `D:\elsewhere`}
 			},
 			want: "service.environment",
 		},

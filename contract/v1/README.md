@@ -1,16 +1,16 @@
-# Atlas Service Contract v1
+# SuperWisdom Service Contract v1
 
-This package defines how a project registers itself with Atlas Console. The JSON
-manifest is the source of truth. Atlas does not scan ports or execute arbitrary
+This package defines how a project registers itself with SuperWisdom panel. The JSON
+manifest is the source of truth. SuperWisdom does not scan ports or execute arbitrary
 commands from a manifest.
 
 ## Publishing
 
 1. Copy `template.json` and set a stable lowercase `id`.
-2. Publish the file as `<id>.json` in `C:\ProgramData\Atlas\services.d`.
+2. Publish the file as `<id>.json` in `C:\ProgramData\SuperWisdom\services.d`.
 3. Keep the filename and `id` identical. For example, `sample-app` must be
    stored as `sample-app.json`.
-4. Use `atlasctl validate` before publishing and `atlasctl publish` to install
+4. Use `swpctl validate` before publishing and `swpctl publish` to install
    the manifest.
 
 Malformed manifests are ignored individually and shown as errors in the panel.
@@ -24,14 +24,14 @@ Unknown fields are rejected so typos cannot silently change behavior.
 "control": { "type": "none" }
 ```
 
-Atlas displays the name, description, tags and homepage link. No health check or
+SuperWisdom displays the name, description, tags and homepage link. No health check or
 service control is performed.
 
 ### L2: health check
 
 Add a `health` URL that returns HTTP 2xx. Loopback targets such as
 `http://127.0.0.1:32683/healthz` are allowed by default. Remote private-network
-checks must be explicitly enabled on the Atlas server.
+checks must be explicitly enabled on the SuperWisdom server.
 
 Health checks do not follow redirects. Network proxies are disabled so a health
 URL cannot escape the configured private/loopback boundary.
@@ -39,12 +39,12 @@ URL cannot escape the configured private/loopback boundary.
 ### L3: Windows service control
 
 Wrap the application with WinSW. The Windows service **must** use an
-`Atlas.<Name>` service ID. Then declare only the actions that are safe:
+`SuperWisdom.<Name>` service ID. Then declare only the actions that are safe:
 
 ```json
 "control": {
   "type": "windows-service",
-  "target": "Atlas.SampleApp",
+  "target": "SuperWisdom.SampleApp",
   "actions": ["start", "stop", "restart"]
 }
 ```
@@ -72,7 +72,7 @@ manifest.
 - Declaring only `directory` allows an authenticated administrator to inspect
   its existence, recent modification time, and disk usage. It does not allow
   uninstall.
-- `lastModified` is the project directory's own modification time; Atlas does
+- `lastModified` is the project directory's own modification time; SuperWisdom does
   not recursively compute the newest file timestamp.
 - Disk usage is scanned in the background. The first management response can
   return `size.status = "scanning"`, and the panel polls until the scan finishes.
@@ -89,7 +89,7 @@ manifest.
   }
   ```
 
-  The relative path is required when `logs` is present. Atlas rejects absolute,
+  The relative path is required when `logs` is present. SuperWisdom rejects absolute,
   drive-letter, UNC/device, empty, `.`/`..`, and reparse-point paths. Omitting
   `logs` means the service has no log viewer. An authenticated administrator
   can call `GET /api/services/{id}/logs?file=<relative-path>`; the endpoint
@@ -99,14 +99,14 @@ manifest.
   most the final 300 lines within the final 512 KiB. Invalid UTF-8 is replaced
   with U+FFFD. v1 does not download, delete, search, or change encoding.
 - `uninstall.mode` currently accepts only `quarantine`. The declared Windows
-  service must not be in `-protected-services`; `Atlas.Console` is always
+  service must not be in `-protected-services`; `SuperWisdom.Panel` is always
   protected.
 
 Uninstall performs four fixed steps: stop the Windows service, move the
-project directory to `<volume>\_atlas-retired\<id>-<UTC>`, delete the Windows
-service, and archive the manifest in `C:\ProgramData\Atlas\retired.d`. The
+project directory to `<volume>\_superwisdom-retired\<id>-<UTC>`, delete the Windows
+service, and archive the manifest in `C:\ProgramData\SuperWisdom\retired.d`. The
 operation record is persisted in
-`C:\ProgramData\Atlas\state\uninstall.d` so the panel can recover from a
+`C:\ProgramData\SuperWisdom\state\uninstall.d` so the panel can recover from a
 restart or offer a safe retry.
 
 Uninstall itself never permanently deletes project files. Quarantined files are
@@ -122,7 +122,7 @@ Automatic cleanup records `trigger: "retention"` and audits as
 `system:retention`. If the original directory, manifest, or Windows service
 reappears, a path becomes unsafe, or quarantine state conflicts, the record is
 left on disk as `retentionState: "blocked"` and rechecked on a later scan.
-Atlas removes its own `<id>.conf` nginx site during uninstall. DNS records,
+SuperWisdom removes its own `<id>.conf` nginx site during uninstall. DNS records,
 certificates, firewall rules, other nginx locations, and any service data stored
 outside `management.directory` remain the administrator's manual cleanup
 responsibility.
@@ -130,22 +130,22 @@ responsibility.
 ### L5: approved local deployment
 
 Developers can package a Windows service project on their workstation and push
-the finished artifact to Atlas using a separate `atlas-deploy/v1` descriptor.
+the finished artifact to SuperWisdom using a separate `superwisdom-deploy/v1` descriptor.
 The service manifest remains `schemaVersion: 1`; deployment metadata is not
 added to the public catalogue.
 
-- `atlasctl package` validates `atlas.deploy.json`, runs the declared build on
+- `swpctl package` validates `superwisdom.deploy.json`, runs the declared build on
   the development machine, and creates a sanitized zip. The uploaded
   `release.json` never contains the `build` command.
-- `atlasctl deploy` uploads the zip with a token scoped to one service ID.
-  Atlas only validates and stages the artifact; it does not approve or execute
+- `swpctl deploy` uploads the zip with a token scoped to one service ID.
+  SuperWisdom only validates and stages the artifact; it does not approve or execute
   it automatically.
 - An authenticated administrator reviews the pending job and approves it with
-  the service ID and package SHA-256. Only then does Atlas stop the service,
+  the service ID and package SHA-256. Only then does SuperWisdom stop the service,
   back up declared data, switch the fixed application directory, update a
   controlled WinSW configuration, start the service, health-check it, publish
   the manifest, and roll back on failure.
-- Atlas never executes scripts or commands contained in an uploaded package.
+- SuperWisdom never executes scripts or commands contained in an uploaded package.
   `build` commands run only on the development machine.
 - Program releases, data backups, and pending packages are moved to retention
   directories rather than permanently deleted. The defaults are three program
@@ -165,21 +165,21 @@ added to the public catalogue.
   generated WinSW configuration. Values are validated and sorted for stable XML.
   Do not put secrets in the descriptor; point the service at a protected,
   persistent configuration file instead.
-- Atlas deployments declare `"logs": { "directory": "logs" }` in the generated
-  manifest and inject the reserved `ATLAS_LOG_DIR` environment variable as
+- SuperWisdom deployments declare `"logs": { "directory": "logs" }` in the generated
+  manifest and inject the reserved `SWP_LOG_DIR` environment variable as
   `<install-root>\logs`. Projects should write UTF-8 text logs there and must not
   log passwords, tokens, or other secrets. They must not override
-  `ATLAS_LOG_DIR` in `service.environment`; generated WinSW files should not be
+  `SWP_LOG_DIR` in `service.environment`; generated WinSW files should not be
   hand-edited.
 
 The v1 boundary intentionally excludes GitHub integration, third-party
-automatic deployment, automatic approval, Atlas self-update, static sites, and
+automatic deployment, automatic approval, SuperWisdom self-update, static sites, and
 automatic DNS or certificate changes. When deployments declare `ingress`, the
 host must be a single-label name under the server's configured
-`-ingress-domain` (for example `service.atlas.example.com` when the domain is
-`atlas.example.com`). Atlas writes its own `<id>.conf` under the configured
+`-ingress-domain` (for example `service.panel.example.com` when the domain is
+`panel.example.com`). SuperWisdom writes its own `<id>.conf` under the configured
 sites directory after the health check, runs `nginx -t`, and reloads nginx. The
-nginx main configuration must include that directory in advance; Atlas never
+nginx main configuration must include that directory in advance; SuperWisdom never
 edits it. DNS records and TLS certificates remain administrator-managed.
 
 ## Health endpoint guidance
@@ -193,7 +193,7 @@ edits it. DNS records and TLS certificates remain administrator-managed.
 
 ## Suggested nginx boundary
 
-Public hostnames are resolved by the routers and proxied by nginx on the Atlas
+Public hostnames are resolved by the routers and proxied by nginx on the SuperWisdom
 host. Applications listen on loopback only:
 
 ```nginx
@@ -205,14 +205,14 @@ location / {
 }
 ```
 
-Atlas Console itself should use the same pattern on its own loopback port.
+SuperWisdom panel itself should use the same pattern on its own loopback port.
 
 ## Security rules
 
 - Control is disabled by default and requires an admin password plus audit log.
 - Sessions are in memory, HttpOnly and SameSite=Strict; state-changing requests
-  require `X-Atlas-CSRF: 1`.
-- The target must match `Atlas.*`; other Windows services are rejected.
+  require `X-SuperWisdom-CSRF: 1`.
+- The target must match `SuperWisdom.*`; other Windows services are rejected.
 - Only `start`, `stop`, and `restart` are supported.
 - Directory inspection requires an authenticated session. Uninstall also
   requires control to be enabled, a valid CSRF header, and the service ID,
@@ -234,7 +234,7 @@ Atlas Console itself should use the same pattern on its own loopback port.
 - The log endpoint requires an authenticated administrator session. It never
   returns the project's absolute directory, follows reparse points, or reads
   outside the declared relative log directory.
-- Atlas Console does not provide a shell, script runner, Docker API or arbitrary
+- SuperWisdom panel does not provide a shell, script runner, Docker API or arbitrary
   command endpoint. It never executes scripts or custom uninstall hooks from a
   manifest.
 

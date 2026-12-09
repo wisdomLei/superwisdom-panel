@@ -7,19 +7,19 @@ import (
 )
 
 const validManifest = `{
-  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "$schema": "https://panel.example.com/contract/v1/schema.json",
   "schemaVersion": 1,
   "id": "sample-app",
   "name": "Sample App",
   "description": "Private family photos",
-  "homepage": "https://sample.atlas.example.com",
-  "icon": "https://sample.atlas.example.com/favicon.svg",
+  "homepage": "https://sample.panel.example.com",
+  "icon": "https://sample.panel.example.com/favicon.svg",
   "tags": ["Photos", "Family"],
   "version": "1.2.3",
   "health": "http://127.0.0.1:32683/api/health",
   "control": {
     "type": "windows-service",
-    "target": "Atlas.SampleApp",
+    "target": "SuperWisdom.SampleApp",
     "actions": ["start", "stop", "restart"]
   },
   "runtime": {
@@ -170,7 +170,7 @@ func TestParseValidationErrors(t *testing.T) {
 		{
 			name: "control none with target",
 			change: func(payload map[string]any) {
-				payload["control"] = map[string]any{"type": "none", "target": "Atlas.SampleApp"}
+				payload["control"] = map[string]any{"type": "none", "target": "SuperWisdom.SampleApp"}
 			},
 			wantErr: "control.target",
 		},
@@ -182,7 +182,7 @@ func TestParseValidationErrors(t *testing.T) {
 			wantErr: "control.type",
 		},
 		{
-			name: "service outside atlas namespace",
+			name: "service outside superwisdom namespace",
 			change: func(payload map[string]any) {
 				payload["control"] = map[string]any{
 					"type":    "windows-service",
@@ -190,14 +190,14 @@ func TestParseValidationErrors(t *testing.T) {
 					"actions": []any{"start"},
 				}
 			},
-			wantErr: "Atlas.*",
+			wantErr: "SuperWisdom.*",
 		},
 		{
 			name: "unsupported action",
 			change: func(payload map[string]any) {
 				payload["control"] = map[string]any{
 					"type":    "windows-service",
-					"target":  "Atlas.SampleApp",
+					"target":  "SuperWisdom.SampleApp",
 					"actions": []any{"explode"},
 				}
 			},

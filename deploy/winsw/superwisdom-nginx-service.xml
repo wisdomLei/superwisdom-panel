@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <service>
-  <id>Atlas.Nginx</id>
-  <name>Atlas Nginx</name>
-  <description>Consolidated nginx entry point for Atlas services and Sample App.</description>
+  <id>SuperWisdom.Nginx</id>
+  <name>SuperWisdom Nginx</name>
+  <description>Consolidated nginx entry point for SuperWisdom services and Sample App.</description>
 
   <executable>%BASE%\nginx.exe</executable>
   <arguments>-p C:\nginx\ -c conf\nginx.conf</arguments>

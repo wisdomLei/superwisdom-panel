@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/ingress"
-	"atlas.local/atlas-console/internal/manifest"
-	"atlas.local/atlas-console/internal/registry"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/registry"
 )
 
 type Options struct {
@@ -154,7 +154,7 @@ func New(options Options) (*Manager, error) {
 	if !withinAnyRoot(deployRoot, roots) {
 		return nil, errors.New("deploy root must be inside -managed-roots")
 	}
-	protected := map[string]struct{}{"atlas.console": {}}
+	protected := map[string]struct{}{"superwisdom.panel": {}}
 	for _, value := range options.ProtectedServices {
 		value = strings.TrimSpace(value)
 		if value != "" {
@@ -651,7 +651,7 @@ func (m *Manager) inspectCurrentService(release Release) (
 	if !strings.EqualFold(filepath.Clean(current.Management.Directory), filepath.Clean(installRoot)) {
 		return false, "", "", "", "", deployError(
 			"install_root_mismatch",
-			"现有服务不在 Atlas 部署目录中；请另开迁移窗口，不能通过更新暗中搬移",
+			"现有服务不在 SuperWisdom 部署目录中；请另开迁移窗口，不能通过更新暗中搬移",
 			nil,
 		)
 	}
@@ -990,7 +990,7 @@ func withinAnyRoot(path string, roots []string) bool {
 	return false
 }
 
-// ingressConfig returns the nginx site that Atlas will write during the
+// ingressConfig returns the nginx site that SuperWisdom will write during the
 // deployment, for display in the approval dialog.
 func ingressConfig(service ingress.Service, release Release) string {
 	if service == nil || release.Ingress == nil {

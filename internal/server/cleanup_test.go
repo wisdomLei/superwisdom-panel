@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/auth"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/deploy"
-	"atlas.local/atlas-console/internal/health"
-	"atlas.local/atlas-console/internal/management"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/auth"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/health"
+	"github.com/wisdomLei/superwisdom-panel/internal/management"
 )
 
 type cleanupTestApp struct {
@@ -32,7 +32,7 @@ func newCleanupTestApp(t *testing.T) cleanupTestApp {
 	t.Helper()
 	root := t.TempDir()
 	servicesDir := filepath.Join(root, "services.d")
-	deployRoot := filepath.Join(root, "AtlasApps")
+	deployRoot := filepath.Join(root, "SuperWisdomApps")
 	for _, directory := range []string{servicesDir, deployRoot} {
 		if err := os.MkdirAll(directory, 0o750); err != nil {
 			t.Fatal(err)
@@ -59,12 +59,12 @@ func newCleanupTestApp(t *testing.T) cleanupTestApp {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"Atlas.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx"},
 		WinSWExe:          winsw,
 		StateDir:          filepath.Join(root, "state"),
 		Control:           controlManager,
 		Audit:             auditLogger,
-		IngressDomain:     "atlas.example.com",
+		IngressDomain:     "panel.example.com",
 		AvailableDisk: func(string) (uint64, error) {
 			return 1 << 40, nil
 		},
@@ -77,7 +77,7 @@ func newCleanupTestApp(t *testing.T) cleanupTestApp {
 		info: management.Info{
 			ID:        "sample-app",
 			Directory: installRoot,
-			Target:    "Atlas.Sample",
+			Target:    "SuperWisdom.Sample",
 		},
 		logPlan: management.LogCleanupPlan{
 			Declared: true,
@@ -147,7 +147,7 @@ func cleanupApplyRequest(t *testing.T, serviceID string, operations []string, ke
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/services/sample-app/cleanup", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	return request
 }
 

@@ -12,9 +12,9 @@ import (
 
 // TestMain doubles as the child process used by
 // TestStopProcessesUnderAppTerminatesLeftovers: the copied test binary is
-// started with ATLAS_TEST_HOLD_CWD=1 and simply holds the directory open.
+// started with SWP_TEST_HOLD_CWD=1 and simply holds the directory open.
 func TestMain(m *testing.M) {
-	if os.Getenv("ATLAS_TEST_HOLD_CWD") == "1" {
+	if os.Getenv("SWP_TEST_HOLD_CWD") == "1" {
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
@@ -42,7 +42,7 @@ func TestStopProcessesUnderAppTerminatesLeftovers(t *testing.T) {
 
 	command := exec.Command(holder)
 	command.Dir = appRoot
-	command.Env = append(os.Environ(), "ATLAS_TEST_HOLD_CWD=1")
+	command.Env = append(os.Environ(), "SWP_TEST_HOLD_CWD=1")
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
