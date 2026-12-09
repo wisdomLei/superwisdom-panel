@@ -357,6 +357,17 @@ func (m *Manager) RetiredDeletion(_ context.Context, jobID string) (RetiredDelet
 	if err != nil {
 		return RetiredDeletionJob{}, err
 	}
+	// A persisted terminal state means the worker has no more work to do, even
+	// if it has not reached its deferred cleanup yet. Clearing the active marker
+	// here lets a retry start as soon as the terminal result is visible.
+	switch job.State {
+	case RetiredDeleteSucceeded, RetiredDeleteFailed, RetiredDeleteNeedsAttention:
+		m.retiredDeleteMu.Lock()
+		if m.activeRetiredDelete == job.ID {
+			m.activeRetiredDelete = ""
+		}
+		m.retiredDeleteMu.Unlock()
+	}
 	return *job.view(), nil
 }
 
@@ -535,7 +546,7 @@ func (m *Manager) previousRetiredDeletion(job *retiredDeletionRecord) (*retiredD
 }
 
 func (m *Manager) stageRetiredDirectory(stagePath, quarantinePath string) error {
-	if !sameVolume(stagePath, quarantinePath) {
+	if !m.sameVolume(stagePath, quarantinePath) {
 		return errors.New("暂存区和隔离目录不在同一磁盘卷")
 	}
 	parent := filepath.Dir(stagePath)
@@ -658,7 +669,7 @@ func (m *Manager) preflightRetiredDelete(
 	if !strings.EqualFold(key, record.key) || !validQuarantineBasename(operation.ID, key) {
 		return retiredDeletePlan{}, newError("unsafe_retired_path", "隔离目录名称与退役记录不匹配", nil)
 	}
-	if !sameVolume(quarantine, operation.Directory) {
+	if !m.sameVolume(quarantine, operation.Directory) {
 		return retiredDeletePlan{}, newError("unsafe_retired_path", "隔离目录与项目目录不在同一磁盘卷", nil)
 	}
 	if reparse, err := pathHasReparsePoint(quarantine); err != nil {

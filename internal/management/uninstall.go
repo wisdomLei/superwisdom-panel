@@ -517,7 +517,7 @@ func (m *Manager) moveProjectDirectory(source, destination string) error {
 	if reparse {
 		return errors.New("项目目录或其上级包含重解析点，拒绝移动")
 	}
-	if !sameVolume(source, destination) {
+	if !m.sameVolume(source, destination) {
 		return errors.New("项目目录与隔离区不在同一磁盘卷")
 	}
 	destinationExists, err := pathExists(destination)

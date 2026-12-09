@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -21,28 +22,36 @@ import (
 	"github.com/wisdomLei/superwisdom-panel/internal/management"
 )
 
-const testManifest = `{
-  "schemaVersion": 1,
-  "id": "sample-app",
-  "name": "Sample App",
-  "description": "Private family photos",
-  "homepage": "https://sample.panel.example.com",
-  "tags": ["photos"],
-  "control": {
-    "type": "windows-service",
-    "target": "SuperWisdom.SampleApp",
-    "actions": ["start", "restart"]
-  },
-  "management": {
-    "directory": "D:\\sample-app",
-    "uninstall": {
-      "mode": "quarantine"
-    }
-  },
-  "runtime": {
-    "port": 32683
-  }
-}`
+func testManifest() string {
+	directory := "/srv/sample-app"
+	if runtime.GOOS == "windows" {
+		directory = `D:\sample-app`
+	}
+	payload := map[string]any{
+		"schemaVersion": 2,
+		"id":            "sample-app",
+		"name":          "Sample App",
+		"description":   "Private family photos",
+		"homepage":      "https://sample.panel.example.com",
+		"tags":          []string{"photos"},
+		"control": map[string]any{
+			"type":    "service",
+			"actions": []string{"start", "restart"},
+			"windows": map[string]any{"service": "SuperWisdom.SampleApp"},
+			"linux":   map[string]any{"unit": "superwisdom-sample-app.service"},
+		},
+		"management": map[string]any{
+			"directory": directory,
+			"uninstall": map[string]any{"mode": "quarantine"},
+		},
+		"runtime": map[string]any{"port": 32683},
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
 
 type executeCall struct {
 	Service string
@@ -191,7 +200,7 @@ func newTestApp(t *testing.T, controlEnabled bool) *testApp {
 	if err := os.MkdirAll(servicesDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(servicesDir, "sample-app.json"), []byte(testManifest), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(servicesDir, "sample-app.json"), []byte(testManifest()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -260,6 +269,7 @@ func TestReadOnlyAPIs(t *testing.T) {
 	body := servicesRecorder.Body.String()
 	for _, leaked := range []string{
 		`D:\\sample-app`,
+		`/srv/sample-app`,
 		`"management"`,
 		`_superwisdom-retired`,
 		`retired.d`,

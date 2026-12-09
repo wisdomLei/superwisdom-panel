@@ -66,7 +66,7 @@ func newDeploymentFixture(t *testing.T) deploymentFixture {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"SuperWisdom.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx", "superwisdom-nginx.service", "SuperWisdom.Panel", "superwisdom-panel.service"},
 		WinSWExe:          winsw,
 		StateDir:          stateDir,
 		Control:           controlManager,
@@ -86,7 +86,7 @@ func newDeploymentFixture(t *testing.T) deploymentFixture {
 	if err := os.WriteFile(filepath.Join(projectRoot, "dist", "sample.exe"), []byte("binary"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	release := validSourceRelease()
+	release := platformRelease()
 	packagePath := filepath.Join(root, "sample.zip")
 	info, err := CreatePackage(release, projectRoot, packagePath)
 	if err != nil {
@@ -193,9 +193,8 @@ func TestDeploymentUploadIsIdempotentAndValidatesPackage(t *testing.T) {
 
 func TestDeploymentRejectsProtectedAndBusyApprovals(t *testing.T) {
 	fixture := newDeploymentFixture(t)
-	protected := validSourceRelease()
+	protected := platformReleaseWithService("SuperWisdom.Panel", "superwisdom-panel.service")
 	protected.ID = "protected-app"
-	protected.Service.Name = "SuperWisdom.Panel"
 	projectRoot := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(projectRoot, "dist"), 0o750); err != nil {
 		t.Fatal(err)

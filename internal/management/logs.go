@@ -49,9 +49,6 @@ func (m *Manager) Logs(ctx context.Context, id, file string) (LogsPage, error) {
 	}
 	page.Files = files
 	page.FilesTruncated = filesTruncated
-	if len(files) == 0 {
-		return page, nil
-	}
 
 	requested := ""
 	if strings.TrimSpace(file) != "" {
@@ -59,6 +56,17 @@ func (m *Manager) Logs(ctx context.Context, id, file string) (LogsPage, error) {
 		if err != nil {
 			return LogsPage{}, newError("unsafe_log_path", "日志文件路径不安全", err)
 		}
+	}
+
+	if len(files) == 0 {
+		// Validate an explicitly requested file even when the directory has no
+		// listable entries, so a symlink cannot be read by naming it directly.
+		if requested != "" {
+			if _, err := selectableLogFile(root, requested); err != nil {
+				return LogsPage{}, err
+			}
+		}
+		return page, nil
 	}
 
 	selected := requested

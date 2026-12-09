@@ -80,7 +80,10 @@ type Manager struct {
 
 	// Test seams. Production always leaves these nil and uses the fixed
 	// same-volume quarantine location and real filesystem operations.
+	// quarantineRootFor and sameVolumeFor are test seams; production uses the
+	// platform volume rules.
 	quarantineRootFor func(string) string
+	sameVolumeFor     func(string, string) bool
 	moveDirectory     func(string, string) error
 	archiveFile       func(string, string) error
 	saveState         func(*operationRecord) error
@@ -371,7 +374,7 @@ func (m *Manager) uninstallAvailability(
 		return false, inspection.Problem, false
 	case root == "":
 		return false, "项目目录不在 -managed-roots 允许范围内", false
-	case inspection.QuarantineRoot == "" || !sameVolume(inspection.Clean, inspection.QuarantineRoot):
+	case inspection.QuarantineRoot == "" || !m.sameVolume(inspection.Clean, inspection.QuarantineRoot):
 		return false, "项目目录与隔离区不在同一磁盘卷", false
 	case protected:
 		return false, "该服务受保护，不能从面板卸载", false
@@ -693,6 +696,13 @@ func sameVolume(left, right string) bool {
 	leftVolume := filepath.VolumeName(left)
 	rightVolume := filepath.VolumeName(right)
 	return leftVolume != "" && strings.EqualFold(leftVolume, rightVolume)
+}
+
+func (m *Manager) sameVolume(left, right string) bool {
+	if m.sameVolumeFor != nil {
+		return m.sameVolumeFor(left, right)
+	}
+	return sameVolume(left, right)
 }
 
 func safeID(id string) bool {

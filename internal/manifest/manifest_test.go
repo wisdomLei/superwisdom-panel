@@ -2,9 +2,18 @@ package manifest
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+// platformPath picks a path that is valid for the platform running the test.
+func platformPath(windows, linux string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return linux
+}
 
 const validManifest = `{
   "$schema": "https://panel.example.com/contract/v1/schema.json",
@@ -63,27 +72,29 @@ func TestParseDefaultsControlToNone(t *testing.T) {
 }
 
 func TestParseManagement(t *testing.T) {
+	directory := platformPath(`D:\sample-app`, "/srv/sample-app")
+	logsDirectory := platformPath(`logs\winsw`, "logs/winsw")
 	payload := manifestMap(t)
 	payload["management"] = map[string]any{
-		"directory": `D:\sample-app`,
-		"logs":      map[string]any{"directory": `logs\winsw`},
+		"directory": directory,
+		"logs":      map[string]any{"directory": logsDirectory},
 		"uninstall": map[string]any{"mode": "quarantine"},
 	}
 	item, err := Parse(marshalMap(t, payload))
 	if err != nil {
 		t.Fatalf("Parse() error = %v", err)
 	}
-	if item.Management == nil || item.Management.Directory != `D:\sample-app` {
+	if item.Management == nil || item.Management.Directory != directory {
 		t.Fatalf("Management = %#v", item.Management)
 	}
 	if item.Management.Uninstall == nil || item.Management.Uninstall.Mode != "quarantine" {
 		t.Fatalf("Management.Uninstall = %#v", item.Management.Uninstall)
 	}
-	if item.Management.Logs == nil || item.Management.Logs.Directory != `logs\winsw` {
+	if item.Management.Logs == nil || item.Management.Logs.Directory != logsDirectory {
 		t.Fatalf("Management.Logs = %#v", item.Management.Logs)
 	}
 
-	payload["management"] = map[string]any{"directory": `D:\view-only`}
+	payload["management"] = map[string]any{"directory": platformPath(`D:\view-only`, "/srv/view-only")}
 	item, err = Parse(marshalMap(t, payload))
 	if err != nil {
 		t.Fatalf("Parse(view-only) error = %v", err)
@@ -107,9 +118,10 @@ func TestParseRejectsUnknownFieldsAndTrailingValues(t *testing.T) {
 
 func TestParseValidationErrors(t *testing.T) {
 	tests := []struct {
-		name    string
-		change  func(map[string]any)
-		wantErr string
+		name        string
+		change      func(map[string]any)
+		wantErr     string
+		windowsOnly bool
 	}{
 		{
 			name: "wrong schema version",
@@ -221,7 +233,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management requires windows service control",
 			change: func(payload map[string]any) {
 				payload["control"] = map[string]any{"type": "none"}
-				payload["management"] = map[string]any{"directory": `D:\sample-app`}
+				payload["management"] = map[string]any{"directory": platformPath(`D:\sample-app`, "/srv/sample-app")}
 			},
 			wantErr: "management",
 		},
@@ -237,27 +249,30 @@ func TestParseValidationErrors(t *testing.T) {
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{"directory": `\\server\share\sample-app`}
 			},
-			wantErr: "UNC",
+			wantErr:     "UNC",
+			windowsOnly: true,
 		},
 		{
 			name: "management device directory",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{"directory": `\\?\D:\sample-app`}
 			},
-			wantErr: "device",
+			wantErr:     "device",
+			windowsOnly: true,
 		},
 		{
 			name: "management volume root",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{"directory": `D:\`}
 			},
-			wantErr: "volume root",
+			wantErr:     "volume root",
+			windowsOnly: true,
 		},
 		{
 			name: "management unsupported uninstall mode",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"uninstall": map[string]any{"mode": "delete"},
 				}
 			},
@@ -267,7 +282,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs absolute directory",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `D:\sample-app\logs`},
 				}
 			},
@@ -277,7 +292,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs UNC directory",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `\\server\share\logs`},
 				}
 			},
@@ -287,7 +302,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs device directory",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `\\?\D:\logs`},
 				}
 			},
@@ -297,7 +312,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs drive relative",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `C:logs`},
 				}
 			},
@@ -307,7 +322,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs parent traversal",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `logs\..\secrets`},
 				}
 			},
@@ -317,7 +332,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs alternate data stream",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": `logs\app.log:secret`},
 				}
 			},
@@ -327,7 +342,7 @@ func TestParseValidationErrors(t *testing.T) {
 			name: "management logs empty directory",
 			change: func(payload map[string]any) {
 				payload["management"] = map[string]any{
-					"directory": `D:\sample-app`,
+					"directory": platformPath(`D:\sample-app`, "/srv/sample-app"),
 					"logs":      map[string]any{"directory": " "},
 				}
 			},
@@ -337,6 +352,9 @@ func TestParseValidationErrors(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			if test.windowsOnly && runtime.GOOS != "windows" {
+				t.Skip("Windows path validation")
+			}
 			payload := manifestMap(t)
 			test.change(payload)
 			_, err := Parse(marshalMap(t, payload))
