@@ -1,9 +1,180 @@
 # SuperWisdom panel 部署说明
 
+本文同时覆盖 Windows 和 Linux。Linux 使用 systemd 与本节给出的安装脚本；Windows 仍按
+第 1–8 节的 WinSW 流程部署，两者互不改变对方的行为。
+
 目标主机是 `192.0.2.10`（示例地址），入口域名示例为 `panel.example.com`。路由设备只负责
 DNS 和路由，本文不修改它；部署时把示例值替换为你的环境。
 
-固定目录：
+## Linux 安装与升级
+
+### 前置条件
+
+- root 权限（安装脚本会创建系统用户、写入 `/etc/systemd/system` 并管理服务）。
+- systemd，以及 `systemctl`、`useradd`/`groupadd`。
+- nginx 已安装；本脚本只检查主配置的 include，不修改 nginx 主配置。
+- `curl` 或 `wget`，用于安装后和升级后的健康检查。
+- 在开发机构建 Linux 二进制：
+
+```bash
+GOOS=linux GOARCH=amd64 go build -trimpath -o bin/superwisdom-panel ./cmd/superwisdom-panel
+```
+
+### 安装
+
+```bash
+sudo ./deploy/install-linux.sh --binary ./bin/superwisdom-panel
+```
+
+脚本是幂等的，可反复执行。默认值如下，均可用环境变量覆盖：
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `SWP_USER` | `superwisdom` | 部署服务使用的系统用户，无登录 shell |
+| `SWP_GROUP` | 同 `SWP_USER` | 该用户的组 |
+| `SWP_INSTALL_ROOT` | `/opt/superwisdom` | 程序根目录；部署根固定为 `<root>/apps` |
+| `SWP_CONFIG_DIR` | `/etc/superwisdom` | `services.d`、`panel.env`、`secrets` |
+| `SWP_DATA_DIR` | `/var/lib/superwisdom` | `state`、`audit`、`retired.d` |
+| `SWP_BINARY` | 脚本目录或当前目录的 `superwisdom-panel` | 也可以传 `--binary` |
+| `SWP_SERVICE_NAME` | `superwisdom-panel.service` | systemd unit 名称 |
+| `SWP_LISTEN` | `127.0.0.1:32684` | 面板监听地址，保持 loopback |
+| `SWP_MANAGED_ROOTS` | `SWP_INSTALL_ROOT/apps` | 面板允许部署/管理的根目录 |
+| `SWP_UNIT_DIR` | `/etc/systemd/system` | unit 目录 |
+| `SWP_NGINX_CONF` | `/etc/nginx/nginx.conf` | 只用于检查 include |
+| `SWP_NGINX_SITES_DIR` | `/etc/nginx/superwisdom.d` | 检查 include 的目标目录 |
+
+脚本会：
+
+1. 创建 `SWP_USER`/`SWP_GROUP`、目录和权限（二进制 `0755`；`panel.env`、密码文件
+   `0600 root`；`secrets`、`state`、`audit`、`retired.d` 为 `0700 root`）。
+2. 在密码文件不存在时用 `openssl rand` 或 `/dev/urandom` 生成 32 字符密码，只提示
+   路径，不打印内容。
+3. 写入 `panel.env`、`superwisdom-panel.service`，执行 `daemon-reload`，首次安装
+   `enable --now`，重复执行时 `restart`。
+4. 请求 `http://<SWP_LISTEN>/api/healthz` 验证启动；失败时打印 `systemctl status` 和
+   journal 末尾并退出非零。
+
+unit 的固定内容：
+
+```ini
+[Unit]
+Description=SuperWisdom panel
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/superwisdom
+EnvironmentFile=-/etc/superwisdom/panel.env
+ExecStart="/opt/superwisdom/bin/superwisdom-panel" -listen "127.0.0.1:32684" -control -admin-password-file "/etc/superwisdom/secrets/admin-password" -audit "/var/lib/superwisdom/audit/actions.jsonl" -uninstall-state-dir "/var/lib/superwisdom/state/uninstall.d" -retired-dir "/var/lib/superwisdom/retired.d" -retired-delete-state-dir "/var/lib/superwisdom/state/retired-delete.d" -deploy-state-dir "/var/lib/superwisdom/state/deploy.d"
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
+```
+
+面板以 root 运行，因为服务控制需要 `systemctl`，部署需要写 `/etc/systemd/system`；
+nginx 入口仍由同机 nginx 提供。不要把 `32684` 暴露到局域网。
+
+### 目录布局
+
+```text
+/opt/superwisdom/
+  bin/superwisdom-panel
+  backups/rollout-<UTC时间>/
+  apps/<id>/                     # 通过面板部署的服务：app、releases、data、config、logs、service、backups
+
+/etc/superwisdom/
+  panel.env
+  services.d/<id>.json
+  secrets/admin-password
+
+/var/lib/superwisdom/
+  audit/actions.jsonl
+  state/deploy.d/
+  state/uninstall.d/
+  state/retired-delete.d/
+  retired.d/
+
+/etc/systemd/system/superwisdom-panel.service
+```
+
+`panel.env` 由 systemd 读取，systemd 不展开变量，值必须是字面路径。默认内容：
+
+```ini
+SWP_SERVICES_DIR="/etc/superwisdom/services.d"
+SWP_DEPLOY_ROOT="/opt/superwisdom/apps"
+SWP_MANAGED_ROOTS="/opt/superwisdom/apps"
+SWP_SERVICE_USER="superwisdom"
+SWP_SERVICE_GROUP="superwisdom"
+SWP_SERVICE_PREFIX="superwisdom-"
+SWP_PROTECTED_SERVICES="superwisdom-panel.service,superwisdom-nginx.service"
+
+# SWP_NGINX_EXE=
+# SWP_NGINX_CONF=
+# SWP_NGINX_SITES_DIR=
+# SWP_NGINX_CERT=
+# SWP_NGINX_KEY=
+# SWP_INGRESS_DOMAIN=
+```
+
+修改后执行 `systemctl daemon-reload && systemctl restart superwisdom-panel`。要启用入口
+管理，填写全部 nginx 变量并去掉注释；`-deploy-root` 必须位于 `-managed-roots` 内。
+
+### nginx、证书与防火墙
+
+1. 把 [`nginx/linux-superwisdom.conf.example`](nginx/linux-superwisdom.conf.example)
+   复制为 `/etc/nginx/superwisdom.d/panel.conf`，替换域名和证书路径。
+2. 在 nginx 主配置的 `http {}` 内加入：
+
+   ```nginx
+   include /etc/nginx/superwisdom.d/*.conf;
+   ```
+
+   可参考 [`nginx/linux-nginx.conf.example`](nginx/linux-nginx.conf.example)。
+3. 证书至少覆盖面板域名；启用 `*.panel.example.com` 入口时，通配符证书还需要根域名的
+   SAN。私钥只放在服务器上，`0600`，不要提交到仓库。
+4. 先 `nginx -t`，再 reload 或 `systemctl reload nginx`。安装脚本只检查 include 是否
+   存在，不会修改主配置。
+5. 防火墙只开放 80/443；`SWP_LISTEN` 保持 `127.0.0.1`，不要开放 `32684`。
+
+### 升级与回滚
+
+```bash
+sudo ./deploy/rollout.sh --binary ./bin/superwisdom-panel
+```
+
+流程：备份当前二进制和 unit 到 `<SWP_INSTALL_ROOT>/backups/rollout-<UTC时间>` → 停止面板
+→ 原子替换二进制 → `daemon-reload` → 启动 → 轮询
+`http://127.0.0.1:32684/api/healthz`。健康检查失败或启动失败时，脚本恢复备份、重新
+`daemon-reload` 并启动旧版本，然后以非零退出。成功时删除超过 5 份的旧备份。
+
+相关变量：`SWP_HEALTH_RETRIES`（默认 20）、`SWP_HEALTH_INTERVAL`（默认 1 秒）、
+`SWP_BACKUP_KEEP`（默认 5）。
+
+### 卸载
+
+```bash
+sudo systemctl disable --now superwisdom-panel.service
+sudo rm -f /etc/systemd/system/superwisdom-panel.service
+sudo systemctl daemon-reload
+```
+
+确认不再需要后，再删除 `/opt/superwisdom`、`/etc/superwisdom` 和
+`/var/lib/superwisdom`；`/var/lib/superwisdom` 含有审计、部署状态和隔离记录，删除前
+请先备份。不要删除仍在使用的业务数据。
+
+Linux 上的 `swpctl` 部署、发布契约 v2 和服务控制见主 [README](../README.md) 与
+[`contract/v2/README.md`](../contract/v2/README.md)；`service.linux.unit` 必须是
+`superwisdom-*.service`，unit 写入 `/etc/systemd/system`，入口可执行权限由面板设置。
+
+## Windows（第 1–8 节）
+
+以下流程只适用于 Windows 目标，使用 WinSW 管理 `SuperWisdom.*` 服务。
+
+Windows 固定目录：
 
 ```text
 C:\ProgramData\SuperWisdom\

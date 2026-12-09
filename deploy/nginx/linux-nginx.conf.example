@@ -1,0 +1,33 @@
+# Minimal /etc/nginx/nginx.conf for a Linux host that serves SuperWisdom panel.
+#
+# If the host already has an nginx configuration, keep it and add only the
+# include line below inside the existing http { } block. SuperWisdom never edits
+# this file; deploy/install-linux.sh only checks whether the include exists.
+#
+#   include /etc/nginx/superwisdom.d/*.conf;
+#
+# The site files in superwisdom.d/ are written by SuperWisdom when ingress
+# management is enabled; deploy/nginx/linux-superwisdom.conf.example is the
+# hand-written panel site. Run "nginx -t" before every reload.
+
+user  www-data;
+worker_processes  auto;
+
+events {
+    worker_connections  1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+
+    sendfile        on;
+    keepalive_timeout  65;
+
+    # SuperWisdom uploads release packages through the panel. Keep this at least
+    # as large as the panel's -package-max-bytes (512 MiB by default).
+    client_max_body_size 512m;
+
+    # SuperWisdom-managed ingress sites (including panel.example.com).
+    include /etc/nginx/superwisdom.d/*.conf;
+}

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -142,7 +143,7 @@ func newExecFixture(t *testing.T) *execFixture {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"SuperWisdom.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx", "superwisdom-nginx.service", "SuperWisdom.Panel", "superwisdom-panel.service"},
 		WinSWExe:          winsw,
 		StateDir:          filepath.Join(root, "state"),
 		Control:           controlManager,
@@ -158,14 +159,15 @@ func newExecFixture(t *testing.T) *execFixture {
 	manager.runCommand = func(_ context.Context, _ string, _ string, args ...string) ([]byte, error) {
 		for _, argument := range args {
 			switch strings.ToLower(argument) {
-			case "install":
+			case "install", "enable":
 				controlManager.markInstalled()
-			case "uninstall":
+			case "uninstall", "--now":
 				controlManager.markMissing()
 			}
 		}
 		return nil, nil
 	}
+	manager.systemdUnitDir = filepath.Join(root, "systemd")
 	manager.healthDelay = 0
 	manager.healthTimeout = 200 * time.Millisecond
 	return &execFixture{
@@ -258,7 +260,7 @@ func newHealthServer(t *testing.T, status int) *httptest.Server {
 func TestExecuteFirstInstallPublishesManifest(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	release := validSourceRelease()
+	release := platformRelease()
 	release.Health = health.URL + "/healthz"
 
 	job := fixture.upload(t, release, "first-version")
@@ -279,8 +281,14 @@ func TestExecuteFirstInstallPublishesManifest(t *testing.T) {
 	if string(data) != "first-version" {
 		t.Fatalf("installed payload = %q", data)
 	}
-	if _, err := os.Stat(filepath.Join(installRoot, "service", "SuperWisdom.Sample.xml")); err != nil {
-		t.Fatalf("WinSW config missing: %v", err)
+	if runtime.GOOS == "windows" {
+		if _, err := os.Stat(filepath.Join(installRoot, "service", "SuperWisdom.Sample.xml")); err != nil {
+			t.Fatalf("WinSW config missing: %v", err)
+		}
+	} else {
+		if _, err := os.Stat(filepath.Join(fixture.manager.systemdUnitDir, "superwisdom-sample.service")); err != nil {
+			t.Fatalf("systemd unit missing: %v", err)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(installRoot, "config", "ingress.nginx.conf")); err != nil {
 		t.Fatalf("ingress config copy missing: %v", err)
@@ -317,6 +325,9 @@ func TestExecuteFirstInstallPublishesManifest(t *testing.T) {
 }
 
 func TestBuildWinSWConfigUsesBaseRelativePaths(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("WinSW configuration is Windows-specific")
+	}
 	record := jobRecord{Job: Job{InstallRoot: `D:\SuperWisdomApps\sample`}}
 	release := Release{
 		ID:     "sample",
@@ -380,7 +391,7 @@ func TestDirectorySizeSmallDirectory(t *testing.T) {
 func TestExecuteHealthFailureRollsBackFirstInstall(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusServiceUnavailable)
-	release := validSourceRelease()
+	release := platformRelease()
 	release.Health = health.URL + "/healthz"
 
 	job := fixture.approve(t, fixture.upload(t, release, "broken-version"))
@@ -406,7 +417,7 @@ func TestExecuteHealthFailureRollsBackFirstInstall(t *testing.T) {
 func TestExecuteUpdateStopFailureLeavesPreviousVersion(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	first := validSourceRelease()
+	first := platformRelease()
 	first.Health = health.URL + "/healthz"
 	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
 	if job.Status != StatusSucceeded {
@@ -441,7 +452,7 @@ func TestExecuteUpdateStopFailureLeavesPreviousVersion(t *testing.T) {
 func TestExecuteUpdateHealthFailureRestoresPreviousVersion(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	first := validSourceRelease()
+	first := platformRelease()
 	first.Health = health.URL + "/healthz"
 	first.Data.Directories = []string{"state"}
 	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
@@ -501,7 +512,7 @@ func manifestVersion(t *testing.T, servicesDir, id string) string {
 func TestExecuteIngressFailureRollsBackFirstInstall(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	release := validSourceRelease()
+	release := platformRelease()
 	release.Health = health.URL + "/healthz"
 	fixture.ingress.failApply = errors.New("nginx -t failed")
 
@@ -526,7 +537,7 @@ func TestExecuteIngressFailureRollsBackFirstInstall(t *testing.T) {
 func TestExecuteManifestFailureRestoresIngress(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	release := validSourceRelease()
+	release := platformRelease()
 	release.Health = health.URL + "/healthz"
 	job := fixture.upload(t, release, "first-version")
 	fixture.manager.writeManifest = func(string, []byte, bool) error {
@@ -552,7 +563,7 @@ func TestExecuteManifestFailureRestoresIngress(t *testing.T) {
 func TestExecuteWithoutIngressRemovesStaleSite(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	release := validSourceRelease()
+	release := platformRelease()
 	release.Health = health.URL + "/healthz"
 	release.Ingress = nil
 
@@ -652,7 +663,7 @@ func TestMoveDirectoryDoesNotRetryMissingSource(t *testing.T) {
 func TestExecuteReconcilesLeftoverAppProcesses(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	first := validSourceRelease()
+	first := platformRelease()
 	first.Health = health.URL + "/healthz"
 	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
 	if job.Status != StatusSucceeded {
@@ -689,7 +700,7 @@ func TestExecuteReconcilesLeftoverAppProcesses(t *testing.T) {
 func TestExecuteLeftoverAppProcessFailureLeavesPreviousVersion(t *testing.T) {
 	fixture := newExecFixture(t)
 	health := newHealthServer(t, http.StatusOK)
-	first := validSourceRelease()
+	first := platformRelease()
 	first.Health = health.URL + "/healthz"
 	job := fixture.approve(t, fixture.upload(t, first, "version-one"))
 	if job.Status != StatusSucceeded {

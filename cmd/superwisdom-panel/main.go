@@ -84,7 +84,7 @@ func run() error {
 	flag.StringVar(&cfg.uninstallStateDir, "uninstall-state-dir", defaultUninstallStateDir(), "directory for persistent uninstall operation state")
 	flag.StringVar(&cfg.retiredDir, "retired-dir", defaultRetiredDir(), "directory for archived manifests of uninstalled services")
 	flag.StringVar(&cfg.retiredDeleteDir, "retired-delete-state-dir", defaultRetiredDeleteStateDir(), "directory for permanent deletion jobs of retired services")
-	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("SWP_DEPLOY_ROOT", defaultDeployRoot()), "root directory for SuperWisdom-managed deployments, for example D:\\SuperWisdomApps or /opt/superwisdom")
+	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("SWP_DEPLOY_ROOT", defaultDeployRoot()), "root directory for SuperWisdom-managed deployments, for example D:\\SuperWisdomApps or /opt/superwisdom/apps")
 	flag.StringVar(&cfg.winswExe, "winsw-exe", envOrDefault("SWP_WINSW_EXE", ""), "fixed WinSW executable used to install managed Windows services (Windows only)")
 	flag.StringVar(&cfg.serviceUser, "service-user", envOrDefault("SWP_SERVICE_USER", ""), "systemd unit User= for deployed services (Linux only)")
 	flag.StringVar(&cfg.serviceGroup, "service-group", envOrDefault("SWP_SERVICE_GROUP", ""), "systemd unit Group= for deployed services (Linux only)")

@@ -58,7 +58,7 @@ func newDeploymentTestApp(t *testing.T) deploymentTestApp {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"SuperWisdom.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx", "superwisdom-nginx.service", "SuperWisdom.Panel", "superwisdom-panel.service"},
 		WinSWExe:          winsw,
 		StateDir:          filepath.Join(root, "state"),
 		Control:           controlManager,
@@ -114,7 +114,7 @@ func deploymentPackage(t *testing.T) ([]byte, string) {
 		t.Fatal(err)
 	}
 	release := deploy.Release{
-		Contract:    deploy.ReleaseContract,
+		Contract:    deploy.ReleaseContractV2,
 		ID:          "sample-app",
 		Version:     "1.0.0",
 		Name:        "Sample App",
@@ -124,9 +124,10 @@ func deploymentPackage(t *testing.T) ([]byte, string) {
 		Build:       &deploy.BuildSpec{Command: "go"},
 		Package:     deploy.PackageSpec{Include: []string{"dist/**"}},
 		Service: deploy.ServiceSpec{
-			Name:             "SuperWisdom.Sample",
 			Entrypoint:       "dist/sample.exe",
 			WorkingDirectory: ".",
+			Windows:          &deploy.WindowsService{Name: "SuperWisdom.Sample"},
+			Linux:            &deploy.LinuxService{Unit: "superwisdom-sample.service"},
 		},
 		Ingress: &deploy.IngressSpec{
 			Host:     "sample.panel.example.com",

@@ -1,3 +1,5 @@
+//go:build linux
+
 package deploy
 
 import (
@@ -14,21 +16,21 @@ func TestScanProcProcessesUsesExeAndCwd(t *testing.T) {
 		t.Fatal(err)
 	}
 	procRoot := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(procRoot, "1234"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(procRoot, "41001"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// A process whose working directory is inside app.
-	if err := os.Symlink(appRoot, filepath.Join(procRoot, "1234", "cwd")); err != nil {
+	if err := os.Symlink(appRoot, filepath.Join(procRoot, "41001", "cwd")); err != nil {
 		t.Skipf("cannot create proc symlinks on this host: %v", err)
 	}
-	if err := os.Symlink(filepath.Join(root, "elsewhere"), filepath.Join(procRoot, "1234", "exe")); err != nil {
+	if err := os.Symlink(filepath.Join(root, "elsewhere"), filepath.Join(procRoot, "41001", "exe")); err != nil {
 		t.Fatal(err)
 	}
 	// A process that only has an executable inside app.
-	if err := os.MkdirAll(filepath.Join(procRoot, "4321"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(procRoot, "41002"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(appRoot, "sample"), filepath.Join(procRoot, "4321", "exe")); err != nil {
+	if err := os.Symlink(filepath.Join(appRoot, "sample"), filepath.Join(procRoot, "41002", "exe")); err != nil {
 		t.Fatal(err)
 	}
 	// systemd and the panel itself must be skipped.
@@ -51,7 +53,7 @@ func TestScanProcProcessesUsesExeAndCwd(t *testing.T) {
 	for _, process := range processes {
 		pids[process.PID] = true
 	}
-	if !pids[1234] || !pids[4321] {
+	if !pids[41001] || !pids[41002] {
 		t.Fatalf("scanned processes = %#v", processes)
 	}
 	if pids[2] || pids[uint32(os.Getpid())] {

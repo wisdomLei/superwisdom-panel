@@ -20,7 +20,7 @@ func completedRetirement(t *testing.T, f *fixture) RetiredService {
 	result, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err != nil {
 		t.Fatalf("Uninstall() error = %v", err)
@@ -354,7 +354,7 @@ func TestRetiredDeleteRejectsActiveConflicts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				record.Target = "SuperWisdom.Nginx"
+				record.Target = currentServiceTarget("SuperWisdom.Nginx")
 				if err := f.manager.saveOperation(record); err != nil {
 					t.Fatal(err)
 				}

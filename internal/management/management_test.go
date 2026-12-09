@@ -100,7 +100,7 @@ func newFixture(t *testing.T) *fixture {
 	manager, err := New(Options{
 		ServicesDir:             servicesDir,
 		ManagedRoots:            []string{root},
-		ProtectedServices:       []string{"SuperWisdom.Nginx"},
+		ProtectedServices:       []string{"SuperWisdom.Nginx", "superwisdom-nginx.service", "SuperWisdom.Panel", "superwisdom-panel.service"},
 		StateDir:                stateDir,
 		RetiredDir:              retiredDir,
 		Control:                 controlManager,
@@ -117,6 +117,11 @@ func newFixture(t *testing.T) *fixture {
 	}
 	manager.quarantineRootFor = func(string) string {
 		return filepath.Join(root, "_superwisdom-retired")
+	}
+	// Linux has no drive-letter volumes; the fixture uses a test directory as
+	// the quarantine volume so the shared uninstall pipeline remains testable.
+	if runtime.GOOS != "windows" {
+		manager.sameVolumeFor = func(string, string) bool { return true }
 	}
 	writeManifest(t, servicesDir, "sample-app", project, true, "SuperWisdom.SampleApp")
 	return &fixture{
@@ -135,14 +140,15 @@ func newFixture(t *testing.T) *fixture {
 func writeManifest(t *testing.T, servicesDir, id, directory string, uninstall bool, target string) {
 	t.Helper()
 	payload := map[string]any{
-		"schemaVersion": 1,
+		"schemaVersion": 2,
 		"id":            id,
 		"name":          strings.ToUpper(id),
 		"homepage":      "https://" + id + ".panel.example.com",
 		"control": map[string]any{
-			"type":    "windows-service",
-			"target":  target,
+			"type":    "service",
 			"actions": []string{"start", "stop", "restart"},
+			"windows": map[string]any{"service": target},
+			"linux":   map[string]any{"unit": linuxUnitFor(target)},
 		},
 		"management": map[string]any{
 			"directory": directory,
@@ -158,6 +164,29 @@ func writeManifest(t *testing.T, servicesDir, id, directory string, uninstall bo
 	if err := os.WriteFile(filepath.Join(servicesDir, id+".json"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// linuxUnitFor derives the contract-v2 unit name used by the test fixtures.
+func linuxUnitFor(service string) string {
+	switch service {
+	case "SuperWisdom.SampleApp":
+		return "superwisdom-sample-app.service"
+	case "SuperWisdom.Panel":
+		return "superwisdom-panel.service"
+	case "SuperWisdom.Nginx":
+		return "superwisdom-nginx.service"
+	default:
+		return "superwisdom-" + strings.ToLower(strings.TrimPrefix(service, "SuperWisdom.")) + ".service"
+	}
+}
+
+// currentServiceTarget resolves the control target the way the registry does
+// for the platform running the tests.
+func currentServiceTarget(service string) string {
+	if runtime.GOOS == "windows" {
+		return service
+	}
+	return linuxUnitFor(service)
 }
 
 func operationError(t *testing.T, err error) *Error {
@@ -221,7 +250,7 @@ func TestInfoReturnsManagementAndSize(t *testing.T) {
 	if !info.Uninstall.Declared || !info.Uninstall.Available {
 		t.Fatalf("Uninstall = %#v", info.Uninstall)
 	}
-	if info.Target != "SuperWisdom.SampleApp" || info.Protected {
+	if info.Target != currentServiceTarget("SuperWisdom.SampleApp") || info.Protected {
 		t.Fatalf("target/protected = %q/%v", info.Target, info.Protected)
 	}
 }
@@ -455,9 +484,20 @@ func TestRefreshSizeKeepsOldValueWhileRescanning(t *testing.T) {
 		t.Fatalf("refresh size = %#v, want old value while scanning", refreshed.Size)
 	}
 
-	updated := waitForSize(t, f.manager, "sample-app", "available")
-	if updated.Size.Bytes == nil || *updated.Size.Bytes != 200 {
-		t.Fatalf("updated size = %#v", updated.Size)
+	deadline := time.Now().Add(3 * time.Second)
+	var updated Info
+	for {
+		updated, err = f.manager.Info(context.Background(), "sample-app", false)
+		if err != nil {
+			t.Fatalf("Info() error = %v", err)
+		}
+		if updated.Size.Status == "available" && updated.Size.Bytes != nil && *updated.Size.Bytes == 200 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("updated size = %#v", updated.Size)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 	if calls.Load() != 2 {
 		t.Fatalf("scan calls = %d, want two", calls.Load())
@@ -480,7 +520,7 @@ func TestUninstallSuccessQuarantinesAndArchives(t *testing.T) {
 	result, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err != nil {
 		t.Fatalf("Uninstall() error = %v", err)
@@ -525,6 +565,9 @@ func TestUninstallSuccessQuarantinesAndArchives(t *testing.T) {
 }
 
 func TestQuarantinePathProblemUsesProductionRootWithoutTestSeam(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("production quarantine root uses drive-letter volumes")
+	}
 	f := newFixture(t)
 	f.manager.quarantineRootFor = nil
 	root := quarantineRoot(f.project)
@@ -544,7 +587,7 @@ func TestUninstallStopFailureKeepsDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -573,7 +616,7 @@ func TestUninstallMoveFailureKeepsDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -599,7 +642,7 @@ func TestUninstallDeleteFailureRollsBackDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -637,7 +680,7 @@ func TestUninstallArchiveFailureCanResume(t *testing.T) {
 	request := UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", request, "admin", "192.0.2.50")
 	if err == nil {
@@ -672,7 +715,7 @@ func TestCompletedOperationCannotStartAgainWhileManifestExists(t *testing.T) {
 	record := newOperation(
 		"sample-app",
 		"FAMILY-ALBUM",
-		"SuperWisdom.SampleApp",
+		currentServiceTarget("SuperWisdom.SampleApp"),
 		f.project,
 		manifestPath,
 		filepath.Join(f.root, "_superwisdom-retired", "sample-app-old"),
@@ -690,7 +733,7 @@ func TestCompletedOperationCannotStartAgainWhileManifestExists(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "SuperWisdom.SampleApp",
+		Target:    currentServiceTarget("SuperWisdom.SampleApp"),
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")

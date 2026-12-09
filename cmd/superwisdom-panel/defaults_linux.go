@@ -37,7 +37,7 @@ func defaultServicePrefix() string {
 }
 
 func defaultDeployRoot() string {
-	return "/opt/superwisdom"
+	return "/opt/superwisdom/apps"
 }
 
 // deploymentConfigured ties deployment to control and a deploy root on Linux.

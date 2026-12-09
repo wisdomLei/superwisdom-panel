@@ -38,7 +38,7 @@ func newCleanupTestApp(t *testing.T) cleanupTestApp {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(servicesDir, "sample-app.json"), []byte(testManifest), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(servicesDir, "sample-app.json"), []byte(testManifest()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	winsw := filepath.Join(root, "winsw.exe")

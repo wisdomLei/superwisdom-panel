@@ -24,6 +24,21 @@ func validV2Release() Release {
 	}
 }
 
+// platformRelease returns a v2 release that can be uploaded and executed on
+// both Windows and Linux CI runners.
+func platformRelease() Release {
+	return platformReleaseWithService("SuperWisdom.Sample", "superwisdom-sample.service")
+}
+
+func platformReleaseWithService(windowsService, linuxUnit string) Release {
+	item := validSourceRelease()
+	item.Contract = ReleaseContractV2
+	item.Service.Name = ""
+	item.Service.Windows = &WindowsService{Name: windowsService}
+	item.Service.Linux = &LinuxService{Unit: linuxUnit}
+	return item
+}
+
 func TestReleaseV2ResolvePerPlatform(t *testing.T) {
 	item := validV2Release()
 	item.Normalize()

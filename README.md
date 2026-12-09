@@ -45,6 +45,8 @@ SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，�
 - `80`、`443` 和 `32683` 由同一个 `SuperWisdom.Nginx` 服务及同一份 nginx 配置管理。
 - SuperWisdom 本身不进入 `services.d`，避免面板把自己停掉。
 
+Linux 上没有 WinSW：面板和 nginx 分别由 systemd unit 管理，网络边界与上图相同。
+
 ## 能力分级
 
 | 级别 | 清单能力 | 面板行为 |
@@ -52,7 +54,9 @@ SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，�
 | L1 | `control.type = "none"` | 展示名称、描述、标签和主页 |
 | L2 | 增加 `health` URL | 定期请求健康端点并显示状态 |
 | L3 | 增加服务控制（v1 `windows-service`；v2 `service` + `windows`/`linux`） | 登录后按清单授权启停 `SuperWisdom.*` Windows 服务或 `superwisdom-*.service` systemd unit |
-| L4 | 增加 `management.directory`、可选日志和卸载策略 | 登录后查看项目目录与日志，并执行可回滚的卸载 |
+| L4 | 增加 `management.directory`、可选日志和卸载策略 | 登录后查看项目目录与日志；Windows 上还可执行可回滚的隔离卸载 |
+
+Linux 当前支持 L1–L3 和 L5；L4 的目录与日志只读可用，隔离卸载仍只在 Windows 上开放。
 
 示例：
 
@@ -240,13 +244,87 @@ go build -trimpath -ldflags $ldflags -o bin\swpctl.exe .\cmd\swpctl
 | `-uninstall-state-dir` | `C:\ProgramData\SuperWisdom\state\uninstall.d` | 持久化卸载操作记录 |
 | `-retired-dir` | `C:\ProgramData\SuperWisdom\retired.d` | 归档已卸载服务的清单 |
 | `-retired-delete-state-dir` | `C:\ProgramData\SuperWisdom\state\retired-delete.d` | 持久化隔离记录永久删除任务 |
-| `-deploy-root` | Windows 空；Linux `/opt/superwisdom` | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` 或 `/opt/superwisdom` |
+| `-deploy-root` | Windows 空；Linux `/opt/superwisdom/apps` | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` 或 `/opt/superwisdom/apps` |
 | `-winsw-exe` | 空 | Windows 专用：生成受控服务配置的固定 WinSW 可执行文件；Linux 忽略 |
 | `-service-user` | 空 | Linux 专用：写入 systemd unit 的 `User=`；空表示 root |
 | `-service-group` | 空 | Linux 专用：写入 systemd unit 的 `Group=` |
 | `-deploy-state-dir` | `C:\ProgramData\SuperWisdom\state\deploy.d` | 部署任务、令牌和待部署包状态目录 |
 | `-package-max-bytes` | `536870912` | 单个发布包上限，默认 512 MiB |
 | `-release-retention` | `3` | 每个服务保留的程序版本数量 |
+
+## Linux 安装与升级
+
+Linux 目标使用 systemd，面板自身作为 `superwisdom-panel.service` 运行，只监听
+loopback，由同机 nginx 提供 HTTPS。前置条件是 root、systemd、nginx，以及 `curl` 或
+`wget`（健康检查用）。
+
+在开发机构建并安装：
+
+```bash
+GOOS=linux GOARCH=amd64 go build -trimpath -o bin/superwisdom-panel ./cmd/superwisdom-panel
+sudo ./deploy/install-linux.sh --binary ./bin/superwisdom-panel
+```
+
+脚本可重复执行；`SWP_USER`、`SWP_INSTALL_ROOT`、`SWP_CONFIG_DIR`、`SWP_DATA_DIR`、
+`SWP_LISTEN`、`SWP_SERVICE_NAME`、`SWP_MANAGED_ROOTS` 等环境变量可覆盖默认值。
+管理员密码文件只在不存在时生成，内容不会打印。
+
+默认目录布局：
+
+```text
+/opt/superwisdom/
+  bin/superwisdom-panel
+  backups/rollout-<UTC时间>/
+  apps/<id>/                     # 通过面板部署的服务
+/etc/superwisdom/
+  panel.env
+  services.d/<id>.json
+  secrets/admin-password
+/var/lib/superwisdom/
+  audit/actions.jsonl
+  state/deploy.d/
+  state/uninstall.d/
+  state/retired-delete.d/
+  retired.d/
+/etc/systemd/system/superwisdom-panel.service
+```
+
+`panel.env` 由 unit 的 `EnvironmentFile=-/etc/superwisdom/panel.env` 读取，默认写入
+`SWP_SERVICES_DIR`、`SWP_DEPLOY_ROOT`、`SWP_MANAGED_ROOTS`、`SWP_SERVICE_USER`、
+`SWP_SERVICE_PREFIX` 和 `SWP_PROTECTED_SERVICES`。nginx 入口参数保持注释，按需填写后
+执行 `systemctl daemon-reload && systemctl restart superwisdom-panel`。systemd 不展开
+变量，值必须是字面路径。
+
+nginx 主配置只需在 `http {}` 内 include `/etc/nginx/superwisdom.d/*.conf`，站点可参考
+[`deploy/nginx/linux-superwisdom.conf.example`](deploy/nginx/linux-superwisdom.conf.example)，
+完整示例见 [`deploy/nginx/linux-nginx.conf.example`](deploy/nginx/linux-nginx.conf.example)。
+证书需覆盖 `panel.example.com`；防火墙只开放 80/443，`32684` 保持 loopback。安装脚本
+只检查 include 是否存在，不会修改 nginx 主配置。
+
+升级：
+
+```bash
+sudo ./deploy/rollout.sh --binary ./bin/superwisdom-panel
+```
+
+`rollout.sh` 把当前二进制和 unit 备份到 `/opt/superwisdom/backups/rollout-<UTC时间>`，
+停止服务、原子替换二进制、`daemon-reload`、启动，并重试
+`http://127.0.0.1:32684/api/healthz`。失败时恢复备份并重启旧版本，退出非零；备份
+保留最近 5 份。
+
+卸载面板：
+
+```bash
+sudo systemctl disable --now superwisdom-panel.service
+sudo rm -f /etc/systemd/system/superwisdom-panel.service
+sudo systemctl daemon-reload
+# 确认不再需要后，再删除 /opt/superwisdom、/etc/superwisdom 和 /var/lib/superwisdom
+```
+
+Linux 上的部署（L5）与 Windows 共用 `swpctl` 和 `superwisdom-deploy/v2`：
+`service.linux.unit` 必须是 `superwisdom-*.service`，unit 写入 `/etc/systemd/system`，
+入口文件的可执行权限由面板在解包后设置。完整步骤见
+[`deploy/README.md`](deploy/README.md)。
 
 ## 卸载与隔离回收
 
@@ -312,12 +390,12 @@ Windows 上部署。面板启动时按自身平台解析目标，没有声明当
 `max(5, service.startTimeoutSeconds)`；配置了 `-service-user` / `-service-group`
 时写入 `User=` / `Group=`，并把部署目录的属主改为该账号。
 
-Linux 上的部署需要 `-control=true`，且 `-deploy-root`（默认 `/opt/superwisdom`）
+Linux 上的部署需要 `-control=true`，且 `-deploy-root`（默认 `/opt/superwisdom/apps`）
 必须位于 `-managed-roots` 内。典型启动参数：
 
 ```bash
 superwisdom-panel -control -listen 127.0.0.1:32684 \
-  -deploy-root /opt/superwisdom -managed-roots /opt \
+  -deploy-root /opt/superwisdom/apps -managed-roots /opt \
   -service-user superwisdom -service-group superwisdom \
   -nginx-exe /usr/sbin/nginx -nginx-conf /etc/nginx/nginx.conf \
   -nginx-sites-dir /etc/nginx/superwisdom.d \
@@ -348,7 +426,7 @@ swpctl deployment -server https://panel.example.com `
 启停或卸载。令牌明文只在创建响应中出现一次，后续只能撤销。
 
 部署根目录在 Windows 推荐 `D:\SuperWisdomApps`，在 Linux 默认为
-`/opt/superwisdom`；每个服务使用 `<deploy-root>/<id>`，其中固定包含
+`/opt/superwisdom/apps`；每个服务使用 `<deploy-root>/<id>`，其中固定包含
 `app`、`releases`、`data`、`config`、`logs`、`service` 和 `backups`。Linux 上
 `service/` 只保留清单/历史用途，unit 文件写入 `/etc/systemd/system`；旧的 unit 内容
 （或“原本不存在”）会备份到 `config/service-backup-<job>.unit.json`，回滚时恢复并
@@ -415,6 +493,10 @@ Copy-Item -Recurse -Force .\skills\superwisdom-deploy\* $target
 - [`deploy/winsw/superwisdom-panel.xml.example`](deploy/winsw/superwisdom-panel.xml.example)
 - [`deploy/winsw/superwisdom-nginx-service.xml`](deploy/winsw/superwisdom-nginx-service.xml)
 - [`deploy/winsw/superwisdom-sample-app.xml`](deploy/winsw/superwisdom-sample-app.xml)
+- [`deploy/install-linux.sh`](deploy/install-linux.sh)
+- [`deploy/rollout.sh`](deploy/rollout.sh)
+- [`deploy/nginx/linux-nginx.conf.example`](deploy/nginx/linux-nginx.conf.example)
+- [`deploy/nginx/linux-superwisdom.conf.example`](deploy/nginx/linux-superwisdom.conf.example)
 - [`examples/services/sample-app.json`](examples/services/sample-app.json)
 
 部署前提：
@@ -445,6 +527,8 @@ Copy-Item -Recurse -Force .\skills\superwisdom-deploy\* $target
 - 健康探测只判断 HTTP 状态码，不解析响应正文。
 - L3 只管理 Windows 服务（`SuperWisdom.*`）和 Linux systemd unit
   （`superwisdom-*.service`）；计划任务、普通控制台进程和容器不在管理范围内。
+- Linux 的隔离卸载尚未开放；Linux 清单可以查看目录和日志，但不能从面板执行卸载。
+  面板自身由 systemd 管理，卸载步骤见上文。
 - 面板只写 `-nginx-sites-dir` 下由自己生成的站点文件，并执行 `nginx -t` 和
   reload；不修改 nginx 主配置，也不修改 DNS 记录或证书。
 - 面板只应作为一个可重启的入口节点；不要把它自己的服务写进可控制清单。
