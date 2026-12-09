@@ -365,6 +365,8 @@ func (m *Manager) uninstallAvailability(
 	operation *operationRecord,
 ) (bool, string, bool) {
 	switch {
+	case !item.Control.ServiceAvailable:
+		return false, "当前平台没有声明可用的服务控制目标", false
 	case inspection.Problem != "":
 		return false, inspection.Problem, false
 	case root == "":
