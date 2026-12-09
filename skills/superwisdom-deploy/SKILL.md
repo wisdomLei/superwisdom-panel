@@ -1,15 +1,15 @@
 ---
 name: superwisdom-deploy
-description: 将自研 Windows 服务项目接入并部署到用户的 SuperWisdom 内网服务器（.20 / panel.example.com）。当用户用中文说“把项目部署到服务器/20/SuperWisdom/SWP/服务台/内网服务器”，或项目涉及 superwisdom.deploy.json、swpctl、SuperWisdom panel 时使用；明确的云平台、静态站点、Docker 和第三方 GitHub 项目部署不适用。
+description: 将自研 Windows 服务或 Linux systemd 项目接入并部署到用户的 SuperWisdom 内网服务器（.20 / panel.example.com）。当用户用中文说“把项目部署到服务器/20/SuperWisdom/SWP/服务台/内网服务器”，或项目涉及 superwisdom.deploy.json、swpctl、SuperWisdom panel 时使用；明确的云平台、静态站点、Docker 和第三方 GitHub 项目部署不适用。
 metadata:
   short-description: 准备并部署项目到 SuperWisdom 内网服务器
 ---
 
 # SuperWisdom 项目部署
 
-把可自建为 Windows 服务的项目接入 SuperWisdom panel。服务器是 `.20`，地址是
-`https://panel.example.com`。先完成项目准备和本地验证，再询问用户是否上传；SuperWisdom
-面板中的部署批准始终由管理员手动完成。
+把可自建为 Windows 服务或 Linux systemd 服务的项目接入 SuperWisdom panel。服务器是 `.20`，
+地址是 `https://panel.example.com`。先完成项目准备和本地验证，再询问用户是否上传；
+SuperWisdom 面板中的部署批准始终由管理员手动完成。
 
 > 本仓库副本使用示例地址；安装到实际环境时，把 `panel.example.com` 替换为你的
 > SuperWisdom 入口域名，并确保发布包声明的 ingress 主机位于同一域名下。
@@ -18,7 +18,8 @@ metadata:
 
 适用于：
 
-- 用户自己的项目，能在开发机构建为 Windows 可执行程序并由 WinSW 作为服务运行。
+- 用户自己的项目，能在开发机构建为 Windows 可执行程序并由 WinSW 作为服务运行，或构建为
+  Linux 可执行程序并由 systemd 作为服务运行。Linux 目标必须使用发布契约 v2。
 - 用户要“部署到服务器”“部署到 20”“部署到 SuperWisdom/SWP”“发布到服务台”或
   “放到内网服务器”。
 - 项目需要 `superwisdom.deploy.json`、`swpctl`、健康检查、升级备份或 SuperWisdom ingress。
@@ -32,16 +33,27 @@ SuperWisdom 自己管理的入口站点由部署流程写入并重载，不属�
 
 ## 1. 读取有效契约
 
-不要凭记忆复制字段。先读取当前版本和线上契约：
+不要凭记忆复制字段。先读取当前版本和线上契约。Windows 目标可继续使用 v1；Linux 目标或
+同时声明两个平台的发布包必须使用 v2：
 
 ```powershell
+# 通用：确认线上契约版本
 curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/version
+curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v2/version
+
+# Windows 目标（v1）
 curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/README.md
 curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/superwisdom.deploy.schema.json
 curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/superwisdom.deploy.template.json
+
+# Linux 目标（v2）
+curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v2/README.md
+curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v2/superwisdom.deploy.schema.json
+curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v2/superwisdom.deploy.template.json
 ```
 
-- 只有 `superwisdom-deploy/v1` 和兼容的契约 `1.x` 可以继续。
+- 新项目优先使用 `superwisdom-deploy/v2`；现有 Windows 项目可保留
+  `superwisdom-deploy/v1`。Linux 目标只接受 v2。
 - 内网证书没有 CRL 时使用 `--ssl-no-revoke`；它仍校验证书链和主机名。不要使用
   `curl -k`。证书链错误应先修复开发机信任，或让 `swpctl` 使用明确提供的
   `-ca` 文件。
@@ -69,7 +81,8 @@ curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/superwisdom.d
 确认并落实以下约定：
 
 - 稳定的小写 `id`，只使用字母、数字和连字符；已有服务沿用原 ID。
-- 应用程序只监听回环地址；Windows 服务和 WinSW 配置由 SuperWisdom 部署流程生成。
+- 应用程序只监听回环地址；Windows 服务和 WinSW 配置、或 Linux systemd unit，都由
+  SuperWisdom 部署流程生成，不需要用户手工创建。
 - 提供无需认证、快速返回 HTTP 2xx 的 loopback 健康接口，例如
   `http://127.0.0.1:<port>/healthz`。缺少时做最小实现，不引入无关框架。
 - 需要跨升级保留的数据放在声明的相对数据目录中；程序目录只能放可替换产物。
@@ -90,8 +103,12 @@ curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/superwisdom.d
 - `build` 只在开发机执行；参数必须能在项目根目录或声明的相对工作目录中运行。
 - `package.include` 只包含构建产物和必要运行时文件，不包含源码、测试缓存、
   `.env`、令牌、私钥或发布包本身。
-- `service.name` 使用唯一且未受保护的 `SuperWisdom.*` 名称；默认由 ID 转为
+- Windows 目标使用唯一且未受保护的 `SuperWisdom.*` 名称：v2 写在
+  `service.windows.name`，v1 写在 `service.name`；默认由 ID 转为
   `SuperWisdom.<PascalCase(id)>`。
+- Linux 目标使用 `service.linux.unit`，命名规则是
+  `superwisdom-<id>.service`（必须匹配 `^superwisdom-[a-z0-9][a-z0-9._-]{0,63}\.service$`）。
+  同一份 v2 描述可以同时声明 `service.windows` 和 `service.linux`。
 - `service.entrypoint`、`workingDirectory`、`data.directories` 和 ingress 地址
   必须是包内相对路径或 `127.0.0.1` 上游，不使用绝对路径和 `..`。
 - 有价值的数据项目使用 `backup.mode = "copy"`；首次部署默认保留 2 份，除非用户
@@ -100,6 +117,29 @@ curl.exe --ssl-no-revoke -sS https://panel.example.com/contract/v1/superwisdom.d
   时，先询问目标版本。
 
 字段和边界详见 [references/superwisdom-deploy-v1.md](references/superwisdom-deploy-v1.md)。
+
+### Linux 目标
+
+用户明确要部署到 Linux 主机，或发布描述声明了 `service.linux.unit` 时：
+
+- 使用 `superwisdom-deploy/v2`，不要用 v1 的 `service.name` 代替 `service.linux.unit`。
+- 在开发机为 Linux 构建，例如 `GOOS=linux GOARCH=amd64 go build -trimpath -o dist/<name> ./cmd/<name>`；
+  入口文件没有 `.exe` 后缀，`service.entrypoint` 指向包内的 Linux 可执行文件。
+- 不要把 zip 的权限位当作可执行保证。Linux 部署在解包后由面板对
+  `service.entrypoint` 执行 `chmod 0755`；项目不需要、也不应要求用户手工 chmod。
+- unit 由面板写入 `/etc/systemd/system/<service.linux.unit>`，执行
+  `systemctl daemon-reload`，首次安装时 `systemctl enable`，随后由部署流程
+  `systemctl start`。unit 使用 `Restart=on-failure`、`RestartSec=2`，停止超时取
+  `max(5, service.startTimeoutSeconds)`。
+- 服务器路径约定：清单 `/etc/superwisdom/services.d/<id>.json`，部署根
+  `/opt/superwisdom/<id>`，服务状态和日志由 systemd journal 或声明的 `logs/` 提供。
+- 服务以 `-service-user` 指定的账号运行（安装脚本默认 `superwisdom`）；数据目录和
+  配置文件必须允许该账号读写，秘密放在持久配置文件中，通过环境变量引用路径。
+- `swpctl deploy -dry-run` 仍要在开发机通过；跨平台构建失败时修正项目构建命令，
+  不要放宽契约或跳过校验。
+
+Windows 流程保持不变：WinSW 服务、`SuperWisdom.*` 名称和已有的 v1/v2 发布描述继续
+按上面的通用规则处理。
 
 ## 5. 本地验证
 
