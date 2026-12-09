@@ -202,6 +202,28 @@ func createDirectoryLink(target, link string) error {
 	return nil
 }
 
+func localAbsolutePathProblem(clean string, allowRoot bool) string {
+	volume := filepath.VolumeName(clean)
+	if volume == "" {
+		return "must include a local volume"
+	}
+	if !allowRoot && (clean == volume || clean == volume+string(filepath.Separator)) {
+		return "must not be a volume root"
+	}
+	return ""
+}
+
+// makeEntrypointExecutable is a no-op on Windows; executable bits do not exist.
+func makeEntrypointExecutable(string, Release) error {
+	return nil
+}
+
+// applyServiceOwnership is a no-op on Windows; the service account is fixed by
+// the WinSW configuration.
+func applyServiceOwnership(string, string, string, bool, []string) error {
+	return nil
+}
+
 func availableDiskBytes(path string) (uint64, error) {
 	pointer, err := windows.UTF16PtrFromString(path)
 	if err != nil {

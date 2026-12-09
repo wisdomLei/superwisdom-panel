@@ -1,8 +1,8 @@
 # SuperWisdom panel
 
-SuperWisdom panel 是运行在内网 Windows 服务器上的轻量服务面板。它把项目提供的
+SuperWisdom panel 是运行在内网 Windows 或 Linux 服务器上的轻量服务面板。它把项目提供的
 JSON 清单汇总成一个目录，展示描述、主页、健康状态，并可选地通过 Windows Service
-Control Manager（SCM）启动、停止或重启服务。
+Control Manager（SCM）或 Linux systemd 启动、停止或重启服务。
 
 > 文档中的 `192.0.2.10`、`panel.example.com`、`C:\Users\<user>` 和服务名均为示例
 > 占位值，部署时替换为你的环境；入口域名通过 `-ingress-domain` 传入。
@@ -123,8 +123,9 @@ v2 提供同样路径下的 `/contract/v2/schema.json`、`/contract/v2/template.
 `/contract/v2/openapi.json`、`/contract/v2/version` 和 `/contract/v2/template.zip`。
 
 契约版本：v1 冻结在 `1.10.0`，v2 是 `2.0.0`。服务清单接受 `schemaVersion: 1` 和
-`2`；本地推送部署仍使用独立的 `superwisdom-deploy/v1` 契约。不兼容的变更会使用新的
-URL 命名空间，不会静默改变已有版本的含义。
+`2`；本地推送部署使用独立的 `superwisdom-deploy/v2` 契约（v2 命名空间），并继续接受
+旧的 `superwisdom-deploy/v1`。不兼容的变更会使用新的 URL 命名空间，不会静默改变已有
+版本的含义。
 
 ## 本地开发
 
@@ -228,19 +229,21 @@ go build -trimpath -ldflags $ldflags -o bin\swpctl.exe .\cmd\swpctl
 | 参数 | 默认值 | 说明 |
 |---|---|---|
 | `-listen` | `127.0.0.1:32684` | 不要直接暴露到局域网 |
-| `-services-dir` | `C:\ProgramData\SuperWisdom\services.d` | 清单目录 |
-| `-control` | `false` | 开启 SCM 启停 |
+| `-services-dir` | Windows `C:\ProgramData\SuperWisdom\services.d`；Linux `/etc/superwisdom/services.d` | 清单目录 |
+| `-control` | `false` | 开启服务启停（Windows SCM 或 systemd） |
 | `-audit` | 控制开启时使用默认审计路径 | JSONL 追加日志 |
 | `-health-timeout` | `3s` | 单个健康探测超时 |
 | `-allow-remote-health` | `false` | 允许探测私网地址 |
 | `-session-ttl` | `8h` | 管理员会话时长 |
-| `-managed-roots` | 空 | 允许卸载的本地根目录，用分号分隔，例如 `D:\` |
-| `-protected-services` | `SuperWisdom.Panel,SuperWisdom.Nginx` | 永远禁止卸载的 Windows 服务 |
+| `-managed-roots` | 空 | 允许卸载和部署的本地根目录，Windows 用分号分隔（如 `D:\`），Linux 用冒号分隔（如 `/opt:/srv`） |
+| `-protected-services` | Windows `SuperWisdom.Panel,SuperWisdom.Nginx`；Linux `superwisdom-panel.service,superwisdom-nginx.service` | 永远禁止卸载或部署覆盖的服务 |
 | `-uninstall-state-dir` | `C:\ProgramData\SuperWisdom\state\uninstall.d` | 持久化卸载操作记录 |
 | `-retired-dir` | `C:\ProgramData\SuperWisdom\retired.d` | 归档已卸载服务的清单 |
 | `-retired-delete-state-dir` | `C:\ProgramData\SuperWisdom\state\retired-delete.d` | 持久化隔离记录永久删除任务 |
-| `-deploy-root` | 空 | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` |
-| `-winsw-exe` | 空 | 用于生成受控服务配置的固定 WinSW 可执行文件 |
+| `-deploy-root` | Windows 空；Linux `/opt/superwisdom` | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` 或 `/opt/superwisdom` |
+| `-winsw-exe` | 空 | Windows 专用：生成受控服务配置的固定 WinSW 可执行文件；Linux 忽略 |
+| `-service-user` | 空 | Linux 专用：写入 systemd unit 的 `User=`；空表示 root |
+| `-service-group` | 空 | Linux 专用：写入 systemd unit 的 `Group=` |
 | `-deploy-state-dir` | `C:\ProgramData\SuperWisdom\state\deploy.d` | 部署任务、令牌和待部署包状态目录 |
 | `-package-max-bytes` | `536870912` | 单个发布包上限，默认 512 MiB |
 | `-release-retention` | `3` | 每个服务保留的程序版本数量 |
@@ -281,9 +284,51 @@ Windows 服务名和当前快照，防止确认期间清单变化。实际步骤
 
 ## 本地推送部署
 
-自研 Windows 服务项目可以在开发机上使用 `superwisdom.deploy.json` 和 `swpctl`
-推送发布包。构建只在开发机执行；SuperWisdom 只接收经过校验的成品包，不会执行包里的
-构建命令或任意脚本。首次安装和后续更新共用同一条固定流程。
+自研 Windows 服务或 Linux 常驻进程项目可以在开发机上使用 `superwisdom.deploy.json`
+和 `swpctl` 推送发布包。构建只在开发机执行；SuperWisdom 只接收经过校验的成品包，
+不会执行包里的构建命令或任意脚本。首次安装和后续更新共用同一条固定流程。
+
+发布描述使用 `superwisdom-deploy/v2`，在 `service` 中按平台声明目标：
+
+```json
+"service": {
+  "entrypoint": "dist/sample-service",
+  "workingDirectory": ".",
+  "environment": { "APP_ENV": "/opt/superwisdom/sample/config/app.env" },
+  "arguments": ["--port", "1234"],
+  "startTimeoutSeconds": 30,
+  "windows": { "name": "SuperWisdom.SampleApp" },
+  "linux":   { "unit": "superwisdom-sample-app.service" }
+}
+```
+
+v2 的 `service.windows.name` 必须是 `SuperWisdom.*`，`service.linux.unit` 必须是
+`superwisdom-*.service`，两者至少声明一个；v1 的 `service.name` 仍被接受但只能在
+Windows 上部署。面板启动时按自身平台解析目标，没有声明当前平台的发布包会在上传时
+被拒绝。Windows 继续由 WinSW 注册服务；Linux 在
+`/etc/systemd/system/<unit>` 写入 unit，执行 `systemctl daemon-reload`，首次安装时
+`systemctl enable`，随后仍由部署流程的启动步骤调用 `systemctl start`。unit 使用
+`Restart=on-failure`、`RestartSec=2`，`TimeoutStopSec` 取
+`max(5, service.startTimeoutSeconds)`；配置了 `-service-user` / `-service-group`
+时写入 `User=` / `Group=`，并把部署目录的属主改为该账号。
+
+Linux 上的部署需要 `-control=true`，且 `-deploy-root`（默认 `/opt/superwisdom`）
+必须位于 `-managed-roots` 内。典型启动参数：
+
+```bash
+superwisdom-panel -control -listen 127.0.0.1:32684 \
+  -deploy-root /opt/superwisdom -managed-roots /opt \
+  -service-user superwisdom -service-group superwisdom \
+  -nginx-exe /usr/sbin/nginx -nginx-conf /etc/nginx/nginx.conf \
+  -nginx-sites-dir /etc/nginx/superwisdom.d \
+  -nginx-cert /etc/nginx/certs/panel.example.com.pem \
+  -nginx-key /etc/nginx/certs/panel.example.com.key \
+  -ingress-domain panel.example.com
+```
+
+上传的 zip 可能由 Windows 打包，Linux 部署会在解压后对
+`service.entrypoint` 执行 `chmod 0755`。部署前扫描部署根下残留进程，先发
+`SIGTERM`，等待超时后再发 `SIGKILL`，并跳过 panel 自身与 systemd。
 
 开发机上的基本用法：
 
@@ -302,9 +347,12 @@ swpctl deployment -server https://panel.example.com `
 执行。部署令牌按服务 ID 限定，默认有效 90 天，只能上传和查询本服务，不能批准、
 启停或卸载。令牌明文只在创建响应中出现一次，后续只能撤销。
 
-部署根目录推荐为 `D:\SuperWisdomApps`，每个服务使用
-`<deploy-root>\<id>`，其中固定包含 `app\`、`releases\`、`data\`、
-`config\`、`logs\`、`service\` 和 `backups\`。SuperWisdom 默认保留最近 3 个程序
+部署根目录在 Windows 推荐 `D:\SuperWisdomApps`，在 Linux 默认为
+`/opt/superwisdom`；每个服务使用 `<deploy-root>/<id>`，其中固定包含
+`app`、`releases`、`data`、`config`、`logs`、`service` 和 `backups`。Linux 上
+`service/` 只保留清单/历史用途，unit 文件写入 `/etc/systemd/system`；旧的 unit 内容
+（或“原本不存在”）会备份到 `config/service-backup-<job>.unit.json`，回滚时恢复并
+`daemon-reload`。SuperWisdom 默认保留最近 3 个程序
 版本、7 天待部署包；项目声明 `backup.mode: copy` 时默认保留最近 2 份数据备份。
 发布包和旧版本只会移入保留区，不会自动永久删除。
 
@@ -315,14 +363,16 @@ swpctl deployment -server https://panel.example.com `
 和 `releases` 不会被删除。操作需要输入服务 ID 确认，写入审计日志；有未完成
 卸载或正在执行的部署时会被拒绝。
 
-自动部署会在生成的清单中声明 `management.logs.directory = "logs"`，并在固定
-WinSW 配置中注入 `SWP_LOG_DIR=<安装根>\logs`，环境变量不能覆盖。项目应把
+自动部署会在生成的清单中声明 `management.logs.directory = "logs"`，并在服务配置
+（Windows WinSW XML 或 Linux systemd unit）中注入
+`SWP_LOG_DIR=<安装根>/logs`，环境变量不能覆盖。项目应把
 UTF-8 文本日志写入该目录；日志中不得记录密码、令牌或其他秘密。面板只提供管理员
 只读查看，每次读取末尾最多 300 行和 512 KiB，不提供下载、删除、搜索或编码切换。
 
 管理员批准后的步骤固定为：记录操作、校验包和当前服务、停止服务、按声明备份
-数据、激活新程序目录、更新固定 WinSW 配置、启动服务、健康检查、配置 HTTPS
-入口、发布清单；任一步失败都会按记录回滚，包括恢复旧的 nginx 站点。控制台重启
+数据、激活新程序目录、写入并注册服务配置（WinSW XML 或 systemd unit）、启动服务、
+健康检查、配置 HTTPS 入口、发布清单；任一步失败都会按记录回滚，包括恢复旧的服务
+配置与 nginx 站点。Linux 首次安装失败时会 `disable --now` 并删除本次写入的 unit。控制台重启
 后，尚未进入停止或目录切换阶段的任务可以重新校验后继续，已经改动服务或目录的
 任务会标记为“需要人工处理”。
 
@@ -380,8 +430,8 @@ Copy-Item -Recurse -Force .\skills\superwisdom-deploy\* $target
 - 控制默认关闭；开启后必须同时有管理员密码和可写审计日志。
 - 会话保存在内存中，Cookie 为 `HttpOnly`、`SameSite=Strict`；写操作还要求
   `X-SuperWisdom-CSRF: 1`。
-- 清单拒绝未知字段。控制目标必须匹配 `SuperWisdom.*`，只支持 `start`、`stop`、
-  `restart`。
+- 清单拒绝未知字段。控制目标必须匹配 `SuperWisdom.*` 或
+  `superwisdom-*.service`，只支持 `start`、`stop`、`restart`。
 - 健康探测默认只允许 loopback，不跟随重定向，不读取系统代理。私网探测需要显式
   参数。
 - 面板不提供 shell、脚本执行、Docker API 或任意命令接口。
@@ -393,7 +443,8 @@ Copy-Item -Recurse -Force .\skills\superwisdom-deploy\* $target
 
 - 会话是进程内内存状态，SuperWisdom 重启后需要重新登录。
 - 健康探测只判断 HTTP 状态码，不解析响应正文。
-- L3 只管理 Windows 服务；计划任务、普通控制台进程和容器不在管理范围内。
+- L3 只管理 Windows 服务（`SuperWisdom.*`）和 Linux systemd unit
+  （`superwisdom-*.service`）；计划任务、普通控制台进程和容器不在管理范围内。
 - 面板只写 `-nginx-sites-dir` 下由自己生成的站点文件，并执行 `nginx -t` 和
   reload；不修改 nginx 主配置，也不修改 DNS 记录或证书。
 - 面板只应作为一个可重启的入口节点；不要把它自己的服务写进可控制清单。

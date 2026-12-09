@@ -82,6 +82,27 @@ func TestDeployTemplateMatchesReleaseContract(t *testing.T) {
 	}
 }
 
+func TestDeployTemplateV2MatchesReleaseContract(t *testing.T) {
+	data, err := fs.ReadFile(FS, path.Join("v2", "superwisdom.deploy.template.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := deploy.ParseRelease(data, true)
+	if err != nil {
+		t.Fatalf("ParseRelease(v2 template) error = %v", err)
+	}
+	if release.Contract != deploy.ReleaseContractV2 {
+		t.Fatalf("template contract = %q", release.Contract)
+	}
+	if !release.ServiceResolved {
+		t.Fatal("parsed template was not resolved for the running platform")
+	}
+	if release.WindowsServiceName() == "" || release.LinuxUnitName() == "" {
+		t.Fatalf("template platforms = windows %q linux %q",
+			release.WindowsServiceName(), release.LinuxUnitName())
+	}
+}
+
 func TestOpenAPIIncludesCurrentEndpoints(t *testing.T) {
 	data, err := fs.ReadFile(FS, path.Join("v1", "openapi.json"))
 	if err != nil {

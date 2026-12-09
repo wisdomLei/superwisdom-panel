@@ -14,11 +14,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-type appProcess struct {
-	PID  uint32
-	Path string
-}
-
 // stopProcessesUnderApp waits for processes whose executable lives inside
 // <installRoot>\app to exit, then terminates whatever is left. WinSW stops only
 // the process it started; a grandchild process (for example a core process

@@ -662,12 +662,8 @@ func cleanLocalPath(raw string, allowRoot bool) (string, string) {
 		return "", "must be an absolute local path"
 	}
 	clean := filepath.Clean(raw)
-	volume := filepath.VolumeName(clean)
-	if volume == "" {
-		return "", "must include a local volume"
-	}
-	if !allowRoot && (clean == volume || clean == volume+string(filepath.Separator)) {
-		return "", "must not be a volume root"
+	if problem := localPathProblem(clean, allowRoot); problem != "" {
+		return "", problem
 	}
 	return clean, ""
 }

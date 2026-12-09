@@ -44,6 +44,8 @@ type options struct {
 	retiredDeleteDir  string
 	deployRoot        string
 	winswExe          string
+	serviceUser       string
+	serviceGroup      string
 	deployStateDir    string
 	nginxExe          string
 	nginxPrefix       string
@@ -82,8 +84,10 @@ func run() error {
 	flag.StringVar(&cfg.uninstallStateDir, "uninstall-state-dir", defaultUninstallStateDir(), "directory for persistent uninstall operation state")
 	flag.StringVar(&cfg.retiredDir, "retired-dir", defaultRetiredDir(), "directory for archived manifests of uninstalled services")
 	flag.StringVar(&cfg.retiredDeleteDir, "retired-delete-state-dir", defaultRetiredDeleteStateDir(), "directory for permanent deletion jobs of retired services")
-	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("SWP_DEPLOY_ROOT", ""), "root directory for SuperWisdom-managed deployments, for example D:\\SuperWisdomApps")
-	flag.StringVar(&cfg.winswExe, "winsw-exe", envOrDefault("SWP_WINSW_EXE", ""), "fixed WinSW executable used to install managed Windows services")
+	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("SWP_DEPLOY_ROOT", defaultDeployRoot()), "root directory for SuperWisdom-managed deployments, for example D:\\SuperWisdomApps or /opt/superwisdom")
+	flag.StringVar(&cfg.winswExe, "winsw-exe", envOrDefault("SWP_WINSW_EXE", ""), "fixed WinSW executable used to install managed Windows services (Windows only)")
+	flag.StringVar(&cfg.serviceUser, "service-user", envOrDefault("SWP_SERVICE_USER", ""), "systemd unit User= for deployed services (Linux only)")
+	flag.StringVar(&cfg.serviceGroup, "service-group", envOrDefault("SWP_SERVICE_GROUP", ""), "systemd unit Group= for deployed services (Linux only)")
 	flag.StringVar(&cfg.deployStateDir, "deploy-state-dir", defaultDeployStateDir(), "directory for deployment jobs, tokens, and uploaded packages")
 	flag.StringVar(&cfg.nginxExe, "nginx-exe", envOrDefault("SWP_NGINX_EXE", ""), "nginx executable used to validate and reload ingress sites")
 	flag.StringVar(&cfg.nginxPrefix, "nginx-prefix", envOrDefault("SWP_NGINX_PREFIX", ""), "nginx -p prefix; defaults to the directory of -nginx-exe")
@@ -194,13 +198,13 @@ func run() error {
 		Manager:        manager,
 	})
 	var deploymentManager *deploy.Manager
-	deployConfigured := strings.TrimSpace(cfg.deployRoot) != "" || strings.TrimSpace(cfg.winswExe) != ""
+	deployConfigured := deploymentConfigured(cfg)
 	if deployConfigured {
 		if !cfg.controlEnabled {
 			return errors.New("deployment requires -control=true")
 		}
-		if strings.TrimSpace(cfg.deployRoot) == "" || strings.TrimSpace(cfg.winswExe) == "" {
-			return errors.New("deployment requires both -deploy-root and -winsw-exe")
+		if problem := deploymentProblem(cfg); problem != "" {
+			return errors.New(problem)
 		}
 		manager, err := deploy.New(deploy.Options{
 			ServicesDir:       cfg.servicesDir,
@@ -208,6 +212,8 @@ func run() error {
 			ManagedRoots:      splitList(cfg.managedRoots, string(filepath.ListSeparator)),
 			ProtectedServices: splitList(cfg.protectedServices, ","),
 			WinSWExe:          cfg.winswExe,
+			ServiceUser:       cfg.serviceUser,
+			ServiceGroup:      cfg.serviceGroup,
 			StateDir:          cfg.deployStateDir,
 			Control:           manager,
 			Audit:             auditLogger,

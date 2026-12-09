@@ -34,3 +34,21 @@ func defaultProtectedServices() string {
 func defaultServicePrefix() string {
 	return "SuperWisdom."
 }
+
+func defaultDeployRoot() string {
+	return ""
+}
+
+// deploymentConfigured enables deployment when either deployment flag is set,
+// matching the pre-v2 behaviour. deploymentProblem then reports a half-set
+// configuration.
+func deploymentConfigured(cfg options) bool {
+	return strings.TrimSpace(cfg.deployRoot) != "" || strings.TrimSpace(cfg.winswExe) != ""
+}
+
+func deploymentProblem(cfg options) string {
+	if strings.TrimSpace(cfg.deployRoot) == "" || strings.TrimSpace(cfg.winswExe) == "" {
+		return "deployment requires both -deploy-root and -winsw-exe"
+	}
+	return ""
+}

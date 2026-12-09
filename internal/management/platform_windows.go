@@ -47,6 +47,17 @@ func pathHasReparsePoint(path string) (bool, error) {
 	return false, nil
 }
 
+func localPathProblem(clean string, allowRoot bool) string {
+	volume := filepath.VolumeName(clean)
+	if volume == "" {
+		return "must include a local volume"
+	}
+	if !allowRoot && (clean == volume || clean == volume+string(filepath.Separator)) {
+		return "must not be a volume root"
+	}
+	return ""
+}
+
 func isLogFileBusy(err error) bool {
 	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
 		errors.Is(err, windows.ERROR_LOCK_VIOLATION) ||

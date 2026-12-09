@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package deploy
 
@@ -61,6 +61,24 @@ func atomicReplace(source, destination string) error {
 
 func createDirectoryLink(target, link string) error {
 	return os.Symlink(target, link)
+}
+
+func localAbsolutePathProblem(clean string, allowRoot bool) string {
+	if !strings.HasPrefix(clean, "/") {
+		return "must be an absolute POSIX path"
+	}
+	if !allowRoot && clean == "/" {
+		return "must not be the filesystem root"
+	}
+	return ""
+}
+
+func makeEntrypointExecutable(string, Release) error {
+	return nil
+}
+
+func applyServiceOwnership(string, string, string, bool, []string) error {
+	return nil
 }
 
 func availableDiskBytes(path string) (uint64, error) {
