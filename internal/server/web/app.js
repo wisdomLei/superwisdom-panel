@@ -246,7 +246,7 @@ async function api(path, options = {}) {
     request.body = JSON.stringify(options.body);
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
-    request.headers["X-Atlas-CSRF"] = "1";
+    request.headers["X-SuperWisdom-CSRF"] = "1";
   }
   if (options.signal) {
     request.signal = options.signal;
@@ -1187,7 +1187,7 @@ function renderServices() {
     );
     empty.append(mark, heading, message);
     if (services.length === 0) {
-      empty.append(createElement("code", "", "atlasctl publish -file <manifest.json>"));
+      empty.append(createElement("code", "", "swpctl publish -file <manifest.json>"));
     }
     elements.grid.append(empty);
     return;
@@ -1234,7 +1234,7 @@ async function refresh({ force = false, quiet = false } = {}) {
     return true;
   } catch (error) {
     if (!quiet) {
-      toast(error.message || "无法连接 Atlas Console", "error");
+      toast(error.message || "无法连接 SuperWisdom panel", "error");
     }
     if (!state.data) {
       elements.resultNote.textContent = "服务目录暂时无法加载";
@@ -1704,7 +1704,7 @@ function renderDeployments() {
         "p",
         "",
         state.deploymentFilter === "pending"
-          ? "开发机完成本地构建后执行 atlasctl deploy，新的发布包会出现在这里。"
+          ? "开发机完成本地构建后执行 swpctl deploy，新的发布包会出现在这里。"
           : "首次部署成功后，版本历史也会显示在这个队列中。",
       ),
     );
@@ -1833,7 +1833,7 @@ function retiredDeletionIsTerminal(job) {
 
 function readRetiredVisibility() {
   try {
-    return window.localStorage.getItem("atlas.showRetired") === "true";
+    return window.localStorage.getItem("superwisdom.showRetired") === "true";
   } catch {
     return false;
   }
@@ -1841,7 +1841,7 @@ function readRetiredVisibility() {
 
 function writeRetiredVisibility(value) {
   try {
-    window.localStorage.setItem("atlas.showRetired", value ? "true" : "false");
+    window.localStorage.setItem("superwisdom.showRetired", value ? "true" : "false");
   } catch {
     // A blocked localStorage must not prevent session-only use of the toggle.
   }
@@ -2774,7 +2774,7 @@ function renderApproveJob(job) {
     detailRow("当前版本", job.firstInstall ? "无（首次安装）" : job.previousVersion || "未知"),
     detailRow("目标版本", `v${job.version}`),
     detailRow("Windows 服务", job.targetService, { mono: true }),
-    detailRow("安装目录", job.installRoot || "由 Atlas 分配", { mono: true }),
+    detailRow("安装目录", job.installRoot || "由 SuperWisdom 分配", { mono: true }),
     detailRow("发布包大小", formatBytes(job.packageBytes)),
     detailRow(
       "包 SHA-256",
@@ -2800,7 +2800,7 @@ function renderApproveJob(job) {
 
   const release = job.release;
   if (release) {
-    const releaseSection = detailSection("发布内容", "atlas-deploy/v1");
+    const releaseSection = detailSection("发布内容", "superwisdom-deploy/v1");
     if (release.description) {
       releaseSection.append(createElement("p", "detail-description", release.description));
     }
@@ -2820,7 +2820,7 @@ function renderApproveJob(job) {
     if (job.ingressConfig) {
       const ingressHead = createElement("div", "code-block-head");
       ingressHead.append(
-        createElement("strong", "", "Atlas 将写入的 nginx 入口配置"),
+        createElement("strong", "", "SuperWisdom 将写入的 nginx 入口配置"),
         deploymentCopyButton(job.ingressConfig, "复制配置", "入口配置已复制"),
       );
       releaseSection.append(
@@ -2831,7 +2831,7 @@ function renderApproveJob(job) {
         createElement(
           "p",
           "detail-footnote",
-          "部署成功后 Atlas 会写入该站点、执行 nginx -t 并重新加载；DNS 记录和证书仍需管理员维护。",
+          "部署成功后 SuperWisdom 会写入该站点、执行 nginx -t 并重新加载；DNS 记录和证书仍需管理员维护。",
         ),
       );
     }
@@ -2937,7 +2937,7 @@ async function rejectDeployment(job) {
   const confirmed = await confirmAction({
     title: `拒绝「${job.name || job.serviceId}」`,
     message: `发布包 v${job.version} 将标记为已拒绝，不会修改服务或项目目录。`,
-    note: "开发机可以重新上传同一版本；若需要再次审核，请重新执行 atlasctl deploy。",
+    note: "开发机可以重新上传同一版本；若需要再次审核，请重新执行 swpctl deploy。",
     acceptLabel: "拒绝此发布",
     danger: true,
   });
@@ -2948,7 +2948,7 @@ async function rejectDeployment(job) {
   try {
     const updated = await api(`/api/deployments/${encodeURIComponent(job.id)}/reject`, {
       method: "POST",
-      body: { reason: "管理员在 Atlas Console 拒绝了该发布包" },
+      body: { reason: "管理员在 SuperWisdom panel 拒绝了该发布包" },
     });
     mergeDeploymentJob(updated);
     toast(`已拒绝 ${job.name || job.serviceId} v${job.version}`, "success");
@@ -3448,7 +3448,7 @@ function deploymentHistorySection(service) {
         createElement(
           "p",
           "",
-          jobs.length > 0 ? `最近 ${jobs.length} 条部署记录` : "还没有通过 Atlas 发布过版本",
+          jobs.length > 0 ? `最近 ${jobs.length} 条部署记录` : "还没有通过 SuperWisdom 发布过版本",
         ),
       );
       return copy;
@@ -3461,7 +3461,7 @@ function deploymentHistorySection(service) {
       auxiliaryPlaceholder(
         "history",
         "暂无部署历史",
-        "开发机执行 atlasctl deploy 后，发布包会先进入待部署队列。",
+        "开发机执行 swpctl deploy 后，发布包会先进入待部署队列。",
       ),
     );
   } else {
@@ -3964,7 +3964,7 @@ function openDetails(service, trigger) {
 }
 
 function uninstallDestination(info, serviceID) {
-  const root = info?.quarantineRoot || "项目所在卷\\_atlas-retired";
+  const root = info?.quarantineRoot || "项目所在卷\\_superwisdom-retired";
   return `${root}\\${serviceID}-<UTC时间>`;
 }
 

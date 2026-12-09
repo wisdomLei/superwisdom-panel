@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/deploy"
-	"atlas.local/atlas-console/internal/management"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/management"
 )
 
 type cleanupRequest struct {

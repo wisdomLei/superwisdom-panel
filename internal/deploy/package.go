@@ -332,7 +332,7 @@ func inspectPackage(reader io.ReaderAt, size int64) (PackageInfo, error) {
 		prefix := strings.ToLower(cleanRelative(declared))
 		for _, name := range entrypointsKeyList(contents.Entrypoints) {
 			if name == prefix || strings.HasPrefix(name, prefix+"/") {
-				return PackageInfo{}, fmt.Errorf("package must not contain declared data directory %q; data is persistent and managed by Atlas", declared)
+				return PackageInfo{}, fmt.Errorf("package must not contain declared data directory %q; data is persistent and managed by SuperWisdom", declared)
 			}
 		}
 	}
@@ -540,7 +540,7 @@ func collectPackageFiles(projectRoot string, patterns []string) ([]packageFile, 
 		}
 		relative = filepath.ToSlash(relative)
 		if relative == ".git" || strings.HasPrefix(relative, ".git/") ||
-			relative == ".atlas" || strings.HasPrefix(relative, ".atlas/") {
+			relative == ".superwisdom" || strings.HasPrefix(relative, ".superwisdom/") {
 			if entry.IsDir() {
 				return filepath.SkipDir
 			}

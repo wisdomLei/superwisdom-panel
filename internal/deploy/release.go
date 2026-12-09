@@ -15,18 +15,18 @@ import (
 )
 
 const (
-	ReleaseContract        = "atlas-deploy/v1"
+	ReleaseContract        = "superwisdom-deploy/v1"
 	defaultBuildTimeout    = 10 * 60
 	defaultServiceTimeout  = 60
 	maxDataDirectories     = 16
 	maxServiceEnvironment  = 64
 	maxEnvironmentValue    = 4096
-	reservedLogEnvironment = "ATLAS_LOG_DIR"
+	reservedLogEnvironment = "SWP_LOG_DIR"
 )
 
 var (
 	releaseIDPattern       = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
-	releaseServicePattern  = regexp.MustCompile(`^Atlas\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	releaseServicePattern  = regexp.MustCompile(`^SuperWisdom\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	releaseVersionPattern  = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$`)
 	releaseTagPattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	ingressHostPattern     = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
@@ -117,14 +117,14 @@ func ParseRelease(data []byte, source bool) (Release, error) {
 	decoder.DisallowUnknownFields()
 	var item Release
 	if err := decoder.Decode(&item); err != nil {
-		return Release{}, fmt.Errorf("decode atlas.deploy.json: %w", err)
+		return Release{}, fmt.Errorf("decode superwisdom.deploy.json: %w", err)
 	}
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		if err == nil {
-			return Release{}, errors.New("decode atlas.deploy.json: trailing JSON value")
+			return Release{}, errors.New("decode superwisdom.deploy.json: trailing JSON value")
 		}
-		return Release{}, fmt.Errorf("decode atlas.deploy.json: %w", err)
+		return Release{}, fmt.Errorf("decode superwisdom.deploy.json: %w", err)
 	}
 	item.Normalize()
 	if err := item.Validate(source); err != nil {
@@ -260,7 +260,7 @@ func (r *Release) Validate(source bool) error {
 	if !releaseServicePattern.MatchString(r.Service.Name) {
 		errs = append(errs, ValidationError{
 			Field:   "service.name",
-			Message: "must be an Atlas.* Windows service name",
+			Message: "must be a SuperWisdom.* Windows service name",
 		})
 	}
 	if problem := relativePathProblem(r.Service.Entrypoint, false); problem != "" {
@@ -298,7 +298,7 @@ func (r *Release) Validate(source bool) error {
 		if strings.EqualFold(name, reservedLogEnvironment) {
 			errs = append(errs, ValidationError{
 				Field:   field,
-				Message: reservedLogEnvironment + " is reserved for Atlas",
+				Message: reservedLogEnvironment + " is reserved for SuperWisdom",
 			})
 			continue
 		}
@@ -337,7 +337,7 @@ func (r *Release) Validate(source bool) error {
 			continue
 		}
 		if reservedDataDirectory(directory) {
-			errs = append(errs, ValidationError{Field: field, Message: "must not overlap Atlas installation directories"})
+			errs = append(errs, ValidationError{Field: field, Message: "must not overlap SuperWisdom installation directories"})
 		}
 		key := strings.ToLower(directory)
 		if _, exists := seenDirectories[key]; exists {

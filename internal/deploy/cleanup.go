@@ -93,7 +93,7 @@ func (m *Manager) PlanCleanup(
 	expectedRoot := filepath.Join(m.deployRoot, serviceID)
 	if !strings.EqualFold(expectedRoot, filepath.Clean(installRoot)) {
 		plan.BackupsApplicable = false
-		plan.BackupsReason = "服务不在 Atlas 部署目录中，无法清理备份"
+		plan.BackupsReason = "服务不在 SuperWisdom 部署目录中，无法清理备份"
 	} else {
 		plan.BackupsApplicable = true
 	}

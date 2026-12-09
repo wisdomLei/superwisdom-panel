@@ -90,6 +90,6 @@ func manifestJSON(id, name string) string {
   "schemaVersion": 1,
   "id": %q,
   "name": %q,
-  "homepage": "https://%s.atlas.example.com"
+  "homepage": "https://%s.panel.example.com"
 }`, id, name, id)
 }

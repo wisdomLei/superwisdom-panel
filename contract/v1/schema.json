@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://atlas.example.com/contract/v1/schema.json",
-  "title": "Atlas Service Manifest v1",
-  "description": "The versioned registration contract between an internal service and Atlas Console.",
+  "$id": "https://panel.example.com/contract/v1/schema.json",
+  "title": "SuperWisdom Service Manifest v1",
+  "description": "The versioned registration contract between an internal service and SuperWisdom panel.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -116,7 +116,7 @@
         },
         "target": {
           "type": "string",
-          "pattern": "^Atlas\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          "pattern": "^SuperWisdom\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
         },
         "actions": {
           "type": "array",
@@ -215,7 +215,7 @@
       "properties": {
         "mode": {
           "const": "quarantine",
-          "description": "Move project files to the same-volume _atlas-retired directory. Quarantined files are permanently removed after a fixed seven-day retention period, or sooner when an authenticated administrator confirms immediate deletion."
+          "description": "Move project files to the same-volume _superwisdom-retired directory. Quarantined files are permanently removed after a fixed seven-day retention period, or sooner when an authenticated administrator confirms immediate deletion."
         }
       }
     },

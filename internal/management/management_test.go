@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
 )
 
 type fakeControl struct {
@@ -100,7 +100,7 @@ func newFixture(t *testing.T) *fixture {
 	manager, err := New(Options{
 		ServicesDir:             servicesDir,
 		ManagedRoots:            []string{root},
-		ProtectedServices:       []string{"Atlas.Nginx"},
+		ProtectedServices:       []string{"SuperWisdom.Nginx"},
 		StateDir:                stateDir,
 		RetiredDir:              retiredDir,
 		Control:                 controlManager,
@@ -116,9 +116,9 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	manager.quarantineRootFor = func(string) string {
-		return filepath.Join(root, "_atlas-retired")
+		return filepath.Join(root, "_superwisdom-retired")
 	}
-	writeManifest(t, servicesDir, "sample-app", project, true, "Atlas.SampleApp")
+	writeManifest(t, servicesDir, "sample-app", project, true, "SuperWisdom.SampleApp")
 	return &fixture{
 		manager:     manager,
 		control:     controlManager,
@@ -138,7 +138,7 @@ func writeManifest(t *testing.T, servicesDir, id, directory string, uninstall bo
 		"schemaVersion": 1,
 		"id":            id,
 		"name":          strings.ToUpper(id),
-		"homepage":      "https://" + id + ".atlas.example.com",
+		"homepage":      "https://" + id + ".panel.example.com",
 		"control": map[string]any{
 			"type":    "windows-service",
 			"target":  target,
@@ -215,13 +215,13 @@ func TestInfoReturnsManagementAndSize(t *testing.T) {
 	if info.Size.Status != "available" || info.Size.Bytes == nil || *info.Size.Bytes != int64(len("keep me")) {
 		t.Fatalf("Size = %#v", info.Size)
 	}
-	if info.QuarantineRoot != filepath.Join(f.root, "_atlas-retired") {
+	if info.QuarantineRoot != filepath.Join(f.root, "_superwisdom-retired") {
 		t.Fatalf("QuarantineRoot = %q", info.QuarantineRoot)
 	}
 	if !info.Uninstall.Declared || !info.Uninstall.Available {
 		t.Fatalf("Uninstall = %#v", info.Uninstall)
 	}
-	if info.Target != "Atlas.SampleApp" || info.Protected {
+	if info.Target != "SuperWisdom.SampleApp" || info.Protected {
 		t.Fatalf("target/protected = %q/%v", info.Target, info.Protected)
 	}
 }
@@ -248,7 +248,7 @@ func TestInfoMissingDirectoryIsViewOnly(t *testing.T) {
 
 func TestInfoWithoutUninstallPolicyIsViewOnly(t *testing.T) {
 	f := newFixture(t)
-	writeManifest(t, f.servicesDir, "sample-app", f.project, false, "Atlas.SampleApp")
+	writeManifest(t, f.servicesDir, "sample-app", f.project, false, "SuperWisdom.SampleApp")
 	info, err := f.manager.Info(context.Background(), "sample-app", false)
 	if err != nil {
 		t.Fatalf("Info() error = %v", err)
@@ -280,7 +280,7 @@ func TestInfoRoutesAndProtectedService(t *testing.T) {
 	}
 
 	f.manager.managedRoots = originalRoots
-	writeManifest(t, f.servicesDir, "sample-app", f.project, true, "Atlas.Console")
+	writeManifest(t, f.servicesDir, "sample-app", f.project, true, "SuperWisdom.Panel")
 	info, err = f.manager.Info(context.Background(), "sample-app", false)
 	if err != nil {
 		t.Fatalf("Info(protected) error = %v", err)
@@ -295,7 +295,7 @@ func TestInfoRejectsCrossVolumeQuarantine(t *testing.T) {
 		t.Skip("volume comparison is Windows-specific")
 	}
 	f := newFixture(t)
-	f.manager.quarantineRootFor = func(string) string { return `Z:\_atlas-retired` }
+	f.manager.quarantineRootFor = func(string) string { return `Z:\_superwisdom-retired` }
 	info, err := f.manager.Info(context.Background(), "sample-app", false)
 	if err != nil {
 		t.Fatalf("Info() error = %v", err)
@@ -311,7 +311,7 @@ func TestInfoRejectsReparsePoint(t *testing.T) {
 	if err := os.Symlink(f.project, link); err != nil {
 		t.Skipf("cannot create directory symlink: %v", err)
 	}
-	writeManifest(t, f.servicesDir, "sample-app", link, true, "Atlas.SampleApp")
+	writeManifest(t, f.servicesDir, "sample-app", link, true, "SuperWisdom.SampleApp")
 	info, err := f.manager.Info(context.Background(), "sample-app", false)
 	if err != nil {
 		t.Fatalf("Info() error = %v", err)
@@ -480,7 +480,7 @@ func TestUninstallSuccessQuarantinesAndArchives(t *testing.T) {
 	result, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err != nil {
 		t.Fatalf("Uninstall() error = %v", err)
@@ -488,7 +488,7 @@ func TestUninstallSuccessQuarantinesAndArchives(t *testing.T) {
 	if result.State != OperationCompleted || result.QuarantinePath == "" {
 		t.Fatalf("result = %#v", result)
 	}
-	if !strings.HasPrefix(result.QuarantinePath, filepath.Join(f.root, "_atlas-retired")+string(filepath.Separator)) {
+	if !strings.HasPrefix(result.QuarantinePath, filepath.Join(f.root, "_superwisdom-retired")+string(filepath.Separator)) {
 		t.Fatalf("QuarantinePath = %q", result.QuarantinePath)
 	}
 	if _, statErr := os.Stat(filepath.Join(result.QuarantinePath, "photo.txt")); statErr != nil {
@@ -544,7 +544,7 @@ func TestUninstallStopFailureKeepsDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -573,7 +573,7 @@ func TestUninstallMoveFailureKeepsDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -599,7 +599,7 @@ func TestUninstallDeleteFailureRollsBackDirectory(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")
@@ -637,7 +637,7 @@ func TestUninstallArchiveFailureCanResume(t *testing.T) {
 	request := UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", request, "admin", "192.0.2.50")
 	if err == nil {
@@ -672,10 +672,10 @@ func TestCompletedOperationCannotStartAgainWhileManifestExists(t *testing.T) {
 	record := newOperation(
 		"sample-app",
 		"FAMILY-ALBUM",
-		"Atlas.SampleApp",
+		"SuperWisdom.SampleApp",
 		f.project,
 		manifestPath,
-		filepath.Join(f.root, "_atlas-retired", "sample-app-old"),
+		filepath.Join(f.root, "_superwisdom-retired", "sample-app-old"),
 		filepath.Join(f.retiredDir, "sample-app-old.json"),
 		true,
 		f.manager.now().UTC(),
@@ -690,7 +690,7 @@ func TestCompletedOperationCannotStartAgainWhileManifestExists(t *testing.T) {
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err == nil {
 		t.Fatal("Uninstall() error = nil")

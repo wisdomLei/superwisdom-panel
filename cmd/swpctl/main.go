@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/manifest"
-	"atlas.local/atlas-console/internal/registry"
-	"atlas.local/atlas-console/internal/version"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/registry"
+	"github.com/wisdomLei/superwisdom-panel/internal/version"
 )
 
 const maxManifestSize = 1 << 20
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "atlasctl:", err)
+		fmt.Fprintln(os.Stderr, "swpctl:", err)
 		os.Exit(1)
 	}
 }
@@ -46,7 +46,7 @@ func run(args []string) error {
 	case "doctor":
 		return commandDoctor(args[1:])
 	case "version":
-		fmt.Printf("atlasctl %s (commit %s, built %s)\n", version.Version, version.Commit, version.BuildDate)
+		fmt.Printf("swpctl %s (commit %s, built %s)\n", version.Version, version.Commit, version.BuildDate)
 		return nil
 	case "help", "-h", "--help":
 		printUsage()
@@ -58,19 +58,19 @@ func run(args []string) error {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, `Atlas service manifest tool
+	fmt.Fprintln(os.Stderr, `SuperWisdom service manifest tool
 
 Usage:
-  atlasctl init       Generate a v1 manifest for a project
-  atlasctl validate   Validate one manifest
-  atlasctl publish    Publish a validated manifest into services.d
-  atlasctl package    Package a project using atlas.deploy.json
-  atlasctl deploy     Build, package, and upload a release for approval
-  atlasctl deployment Query an uploaded deployment job
-  atlasctl doctor     Inspect a services.d directory
-  atlasctl version    Print build information
+  swpctl init       Generate a v1 manifest for a project
+  swpctl validate   Validate one manifest
+  swpctl publish    Publish a validated manifest into services.d
+  swpctl package    Package a project using superwisdom.deploy.json
+  swpctl deploy     Build, package, and upload a release for approval
+  swpctl deployment Query an uploaded deployment job
+  swpctl doctor     Inspect a services.d directory
+  swpctl version    Print build information
 
-Run "atlasctl <command> -h" for command-specific flags.`)
+Run "swpctl <command> -h" for command-specific flags.`)
 }
 
 func commandInit(args []string) error {
@@ -79,11 +79,11 @@ func commandInit(args []string) error {
 	id := flags.String("id", "", "stable lowercase service id (required)")
 	name := flags.String("name", "", "display name; defaults to id")
 	description := flags.String("description", "", "short service description")
-	server := flags.String("server", "", "Atlas base URL, for example https://atlas.example.com; used to derive the default homepage and $schema")
+	server := flags.String("server", "", "SuperWisdom base URL, for example https://panel.example.com; used to derive the default homepage and $schema")
 	homepage := flags.String("homepage", "", "service URL; defaults to https://<id>.<server host>")
 	icon := flags.String("icon", "", "optional icon URL")
 	healthURL := flags.String("health", "", "optional health endpoint URL")
-	serviceName := flags.String("service", "", "optional Atlas.* Windows service name for L3 control")
+	serviceName := flags.String("service", "", "optional SuperWisdom.* Windows service name for L3 control")
 	actionsRaw := flags.String("actions", "start,stop,restart", "comma-separated actions for a Windows service")
 	port := flags.Int("port", 0, "optional application port")
 	startTimeout := flags.Int("start-timeout", 0, "optional service start timeout in seconds")
@@ -202,7 +202,7 @@ func commandPublish(args []string) error {
 	flags := flag.NewFlagSet("publish", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	file := flags.String("file", "", "validated manifest file (required)")
-	dir := flags.String("dir", defaultServicesDir(), "Atlas services.d directory")
+	dir := flags.String("dir", defaultServicesDir(), "SuperWisdom services.d directory")
 	force := flags.Bool("force", false, "replace an existing manifest after preserving a temporary backup")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -236,7 +236,7 @@ func commandPublish(args []string) error {
 func commandDoctor(args []string) error {
 	flags := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	dir := flags.String("dir", defaultServicesDir(), "Atlas services.d directory")
+	dir := flags.String("dir", defaultServicesDir(), "SuperWisdom services.d directory")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -386,11 +386,11 @@ func targetOrDash(target string) string {
 }
 
 func defaultServicesDir() string {
-	if value := strings.TrimSpace(os.Getenv("ATLAS_SERVICES_DIR")); value != "" {
+	if value := strings.TrimSpace(os.Getenv("SWP_SERVICES_DIR")); value != "" {
 		return value
 	}
 	if programData := strings.TrimSpace(os.Getenv("ProgramData")); programData != "" {
-		return filepath.Join(programData, "Atlas", "services.d")
+		return filepath.Join(programData, "SuperWisdom", "services.d")
 	}
 	return filepath.Join(".", "data", "services.d")
 }

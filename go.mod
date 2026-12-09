@@ -1,4 +1,4 @@
-module atlas.local/atlas-console
+module github.com/wisdomLei/superwisdom-panel
 
 go 1.25.0
 

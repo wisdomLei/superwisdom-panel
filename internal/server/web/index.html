@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0f14">
-  <title>Atlas Console</title>
+  <title>SuperWisdom panel</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/assets/theme.js"></script>
   <link rel="stylesheet" href="/assets/app.css">
@@ -147,13 +147,13 @@
   <a class="skip-link" href="#services-grid">跳到服务列表</a>
 
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Atlas Console 首页">
+    <a class="brand" href="/" aria-label="SuperWisdom 面板首页">
       <span class="brand-mark" aria-hidden="true">
         <span></span><span></span><span></span>
       </span>
       <span class="brand-copy">
-        <strong>ATLAS</strong>
-        <small>SERVICE CONSOLE</small>
+        <strong>SUPERWISDOM</strong>
+        <small>SERVICE PANEL</small>
       </span>
     </a>
     <nav class="topnav" aria-label="主导航">
@@ -263,7 +263,7 @@
   </main>
 
   <footer class="footer">
-    <span>ATLAS CONSOLE <span id="footer-version">v—</span></span>
+    <span>SUPERWISDOM PANEL <span id="footer-version">v—</span></span>
     <span>仅限内网访问</span>
   </footer>
 
@@ -349,7 +349,7 @@
       </div>
       <div id="deployment-list" class="deployment-list" aria-live="polite"></div>
       <p class="dialog-footnote">
-        Atlas 只执行固定部署流程，不运行发布包内的脚本。健康检查通过后会自动写入 nginx 入口并重新加载；DNS 记录和证书仍需管理员维护。
+        SuperWisdom 只执行固定部署流程，不运行发布包内的脚本。健康检查通过后会自动写入 nginx 入口并重新加载；DNS 记录和证书仍需管理员维护。
       </p>
     </section>
   </dialog>
@@ -382,7 +382,7 @@
           <span>服务 ID</span>
           <input id="deployment-token-service-id" name="serviceId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="例如 sample-app" required>
         </label>
-        <p class="field-hint">必须与项目 <code>atlas.deploy.json</code> 中的 <code>id</code> 完全一致。</p>
+        <p class="field-hint">必须与项目 <code>superwisdom.deploy.json</code> 中的 <code>id</code> 完全一致。</p>
         <label class="field" for="deployment-token-label">
           <span>令牌用途（可选）</span>
           <input id="deployment-token-label" name="label" type="text" maxlength="64" autocomplete="off" placeholder="例如 开发机">

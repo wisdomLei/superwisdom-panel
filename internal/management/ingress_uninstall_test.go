@@ -11,7 +11,7 @@ func TestUninstallRemovesIngressSite(t *testing.T) {
 	result, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err != nil {
 		t.Fatalf("Uninstall() error = %v", err)
@@ -34,7 +34,7 @@ func TestUninstallIngressFailureIsRetryable(t *testing.T) {
 	request := UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}
 	_, err := f.manager.Uninstall(context.Background(), "sample-app", request, "admin", "192.0.2.50")
 	if err == nil {
@@ -69,7 +69,7 @@ func TestUninstallLegacyRecordWithoutIngressStepResumes(t *testing.T) {
 	request := UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}
 	f.ingress.setFailure(errors.New("nginx -t failed"))
 	if _, err := f.manager.Uninstall(context.Background(), "sample-app", request, "admin", "192.0.2.50"); err == nil {

@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Atlas Console L3 service template.
-  Copy this file next to WinSW.exe, rename the id to an Atlas.* name,
+  SuperWisdom panel L3 service template.
+  Copy this file next to WinSW.exe, rename the id to a SuperWisdom.* name,
   and point <executable> at your application. Install with:
     winsw.exe install
   Never use this template to wrap a shell that accepts arbitrary commands.
 -->
 <service>
-  <id>Atlas.ExampleService</id>
-  <name>Atlas Example Service</name>
-  <description>An internal service registered in Atlas Console.</description>
+  <id>SuperWisdom.ExampleService</id>
+  <name>SuperWisdom Example Service</name>
+  <description>An internal service registered in SuperWisdom panel.</description>
 
   <executable>%BASE%\service.exe</executable>
   <arguments></arguments>
   <workingdirectory>%BASE%</workingdirectory>
 
-  <!-- Stable log directory exposed to the application. Atlas-managed
+  <!-- Stable log directory exposed to the application. SuperWisdom-managed
        deployments inject this automatically; do not hand-edit generated configs. -->
-  <env name="ATLAS_LOG_DIR" value="%BASE%\..\logs"/>
+  <env name="SWP_LOG_DIR" value="%BASE%\..\logs"/>
 
   <startmode>Automatic</startmode>
   <delayedAutoStart>true</delayedAutoStart>

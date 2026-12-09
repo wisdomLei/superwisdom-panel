@@ -16,7 +16,7 @@ const SchemaVersion = 1
 
 var (
 	idPattern      = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
-	servicePattern = regexp.MustCompile(`^Atlas\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	servicePattern = regexp.MustCompile(`^SuperWisdom\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	tagPattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	actionSet      = map[string]struct{}{
 		"start":   {},
@@ -25,7 +25,7 @@ var (
 	}
 )
 
-// Manifest is the versioned contract between a project and Atlas Console.
+// Manifest is the versioned contract between a project and SuperWisdom panel.
 type Manifest struct {
 	Schema        string      `json:"$schema,omitempty"`
 	SchemaVersion int         `json:"schemaVersion"`
@@ -228,7 +228,7 @@ func (m Manifest) Validate() error {
 		if !servicePattern.MatchString(m.Control.Target) {
 			errs = append(errs, ValidationError{
 				Field:   "control.target",
-				Message: "must be an Atlas.* Windows service name",
+				Message: "must be a SuperWisdom.* Windows service name",
 			})
 		}
 		if len(m.Control.Actions) == 0 {

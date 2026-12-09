@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"atlas.local/atlas-console/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
 )
 
 type fakeIngress struct {
@@ -62,7 +62,7 @@ func (f *fakeIngress) Restore(_ context.Context, change ingress.Change) error {
 }
 
 func (f *fakeIngress) Example(site ingress.Site) string {
-	return "# Managed by Atlas Console; service id: " + site.ServiceID + ".\nserver_name " + site.Host + ";\n"
+	return "# Managed by SuperWisdom panel; service id: " + site.ServiceID + ".\nserver_name " + site.Host + ";\n"
 }
 
 func (f *fakeIngress) appliedSites() []ingress.Site {

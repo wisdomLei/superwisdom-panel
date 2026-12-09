@@ -15,15 +15,15 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/auth"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/deploy"
-	"atlas.local/atlas-console/internal/health"
-	"atlas.local/atlas-console/internal/ingress"
-	"atlas.local/atlas-console/internal/management"
-	"atlas.local/atlas-console/internal/server"
-	"atlas.local/atlas-console/internal/version"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/auth"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/health"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/management"
+	"github.com/wisdomLei/superwisdom-panel/internal/server"
+	"github.com/wisdomLei/superwisdom-panel/internal/version"
 )
 
 type options struct {
@@ -59,7 +59,7 @@ type options struct {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "atlas-console:", err)
+		fmt.Fprintln(os.Stderr, "superwisdom-panel:", err)
 		os.Exit(1)
 	}
 }
@@ -69,35 +69,35 @@ func run() error {
 	flag.StringVar(&cfg.listen, "listen", "127.0.0.1:32684", "HTTP listen address; keep loopback behind nginx")
 	flag.StringVar(&cfg.servicesDir, "services-dir", defaultServicesDir(), "directory containing <id>.json manifests")
 	flag.BoolVar(&cfg.controlEnabled, "control", false, "enable authenticated Windows service actions")
-	flag.StringVar(&cfg.adminUser, "admin-user", envOrDefault("ATLAS_ADMIN_USER", "admin"), "admin username")
+	flag.StringVar(&cfg.adminUser, "admin-user", envOrDefault("SWP_ADMIN_USER", "admin"), "admin username")
 	flag.StringVar(&cfg.adminPasswordFile, "admin-password-file", "", "file containing the admin password (prefer this over environment variables)")
-	flag.StringVar(&cfg.auditPath, "audit", os.Getenv("ATLAS_AUDIT_LOG"), "append-only JSONL audit log; required when -control=true")
+	flag.StringVar(&cfg.auditPath, "audit", os.Getenv("SWP_AUDIT_LOG"), "append-only JSONL audit log; required when -control=true")
 	flag.DurationVar(&cfg.healthTimeout, "health-timeout", 3*time.Second, "timeout for each health check")
 	flag.BoolVar(&cfg.allowRemoteHealth, "allow-remote-health", false, "allow health checks to private-network addresses")
 	flag.DurationVar(&cfg.actionTimeout, "action-timeout", 45*time.Second, "maximum time to wait for a Windows service action")
 	flag.DurationVar(&cfg.sessionTTL, "session-ttl", 8*time.Hour, "admin session lifetime")
-	flag.StringVar(&cfg.managedRoots, "managed-roots", envOrDefault("ATLAS_MANAGED_ROOTS", ""), "semicolon-separated local roots allowed for quarantine uninstall")
-	flag.StringVar(&cfg.protectedServices, "protected-services", envOrDefault("ATLAS_PROTECTED_SERVICES", "Atlas.Console,Atlas.Nginx"), "comma-separated Windows services that can never be uninstalled")
+	flag.StringVar(&cfg.managedRoots, "managed-roots", envOrDefault("SWP_MANAGED_ROOTS", ""), "semicolon-separated local roots allowed for quarantine uninstall")
+	flag.StringVar(&cfg.protectedServices, "protected-services", envOrDefault("SWP_PROTECTED_SERVICES", "SuperWisdom.Panel,SuperWisdom.Nginx"), "comma-separated Windows services that can never be uninstalled")
 	flag.StringVar(&cfg.uninstallStateDir, "uninstall-state-dir", defaultUninstallStateDir(), "directory for persistent uninstall operation state")
 	flag.StringVar(&cfg.retiredDir, "retired-dir", defaultRetiredDir(), "directory for archived manifests of uninstalled services")
 	flag.StringVar(&cfg.retiredDeleteDir, "retired-delete-state-dir", defaultRetiredDeleteStateDir(), "directory for permanent deletion jobs of retired services")
-	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("ATLAS_DEPLOY_ROOT", ""), "root directory for Atlas-managed deployments, for example D:\\AtlasApps")
-	flag.StringVar(&cfg.winswExe, "winsw-exe", envOrDefault("ATLAS_WINSW_EXE", ""), "fixed WinSW executable used to install managed Windows services")
+	flag.StringVar(&cfg.deployRoot, "deploy-root", envOrDefault("SWP_DEPLOY_ROOT", ""), "root directory for SuperWisdom-managed deployments, for example D:\\SuperWisdomApps")
+	flag.StringVar(&cfg.winswExe, "winsw-exe", envOrDefault("SWP_WINSW_EXE", ""), "fixed WinSW executable used to install managed Windows services")
 	flag.StringVar(&cfg.deployStateDir, "deploy-state-dir", defaultDeployStateDir(), "directory for deployment jobs, tokens, and uploaded packages")
-	flag.StringVar(&cfg.nginxExe, "nginx-exe", envOrDefault("ATLAS_NGINX_EXE", ""), "nginx executable used to validate and reload ingress sites")
-	flag.StringVar(&cfg.nginxPrefix, "nginx-prefix", envOrDefault("ATLAS_NGINX_PREFIX", ""), "nginx -p prefix; defaults to the directory of -nginx-exe")
-	flag.StringVar(&cfg.nginxConf, "nginx-conf", envOrDefault("ATLAS_NGINX_CONF", ""), "nginx main configuration file that must include -nginx-sites-dir")
-	flag.StringVar(&cfg.nginxSitesDir, "nginx-sites-dir", envOrDefault("ATLAS_NGINX_SITES_DIR", ""), "directory Atlas owns for generated site files")
-	flag.StringVar(&cfg.nginxCert, "nginx-cert", envOrDefault("ATLAS_NGINX_CERT", ""), "TLS certificate used by Atlas-managed sites")
-	flag.StringVar(&cfg.nginxKey, "nginx-key", envOrDefault("ATLAS_NGINX_KEY", ""), "TLS private key used by Atlas-managed sites")
-	flag.StringVar(&cfg.ingressDomain, "ingress-domain", envOrDefault("ATLAS_INGRESS_DOMAIN", ""), "DNS zone for Atlas-managed ingress sites, for example atlas.example.com")
+	flag.StringVar(&cfg.nginxExe, "nginx-exe", envOrDefault("SWP_NGINX_EXE", ""), "nginx executable used to validate and reload ingress sites")
+	flag.StringVar(&cfg.nginxPrefix, "nginx-prefix", envOrDefault("SWP_NGINX_PREFIX", ""), "nginx -p prefix; defaults to the directory of -nginx-exe")
+	flag.StringVar(&cfg.nginxConf, "nginx-conf", envOrDefault("SWP_NGINX_CONF", ""), "nginx main configuration file that must include -nginx-sites-dir")
+	flag.StringVar(&cfg.nginxSitesDir, "nginx-sites-dir", envOrDefault("SWP_NGINX_SITES_DIR", ""), "directory SuperWisdom owns for generated site files")
+	flag.StringVar(&cfg.nginxCert, "nginx-cert", envOrDefault("SWP_NGINX_CERT", ""), "TLS certificate used by SuperWisdom-managed sites")
+	flag.StringVar(&cfg.nginxKey, "nginx-key", envOrDefault("SWP_NGINX_KEY", ""), "TLS private key used by SuperWisdom-managed sites")
+	flag.StringVar(&cfg.ingressDomain, "ingress-domain", envOrDefault("SWP_INGRESS_DOMAIN", ""), "DNS zone for SuperWisdom-managed ingress sites, for example panel.example.com")
 	flag.Int64Var(&cfg.packageMaxBytes, "package-max-bytes", deploy.DefaultPackageMaxBytes, "maximum uploaded release package size in bytes")
 	flag.IntVar(&cfg.releaseRetention, "release-retention", deploy.DefaultReleaseRetention, "total number of program versions to keep, including the active release")
 	flag.BoolVar(&cfg.showVersion, "version", false, "print version and exit")
 	flag.Parse()
 
 	if cfg.showVersion {
-		fmt.Printf("atlas-console %s (commit %s, built %s)\n", version.Version, version.Commit, version.BuildDate)
+		fmt.Printf("superwisdom-panel %s (commit %s, built %s)\n", version.Version, version.Commit, version.BuildDate)
 		return nil
 	}
 	if cfg.healthTimeout <= 0 || cfg.healthTimeout > time.Minute {
@@ -118,7 +118,7 @@ func run() error {
 		return err
 	}
 	if cfg.controlEnabled && password == "" {
-		return errors.New("control is enabled but no admin password was provided (set ATLAS_ADMIN_PASSWORD or -admin-password-file)")
+		return errors.New("control is enabled but no admin password was provided (set SWP_ADMIN_PASSWORD or -admin-password-file)")
 	}
 	if cfg.controlEnabled && strings.TrimSpace(cfg.auditPath) == "" {
 		cfg.auditPath = defaultAuditPath()
@@ -249,7 +249,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.listen, err)
 	}
-	logger.Info("Atlas Console started",
+	logger.Info("SuperWisdom panel started",
 		"listen", cfg.listen,
 		"services_dir", cfg.servicesDir,
 		"control_enabled", cfg.controlEnabled,
@@ -314,11 +314,11 @@ func loadPassword(path string) (string, error) {
 		}
 		return strings.TrimRight(string(data), "\r\n"), nil
 	}
-	return os.Getenv("ATLAS_ADMIN_PASSWORD"), nil
+	return os.Getenv("SWP_ADMIN_PASSWORD"), nil
 }
 
 func defaultServicesDir() string {
-	if value := strings.TrimSpace(os.Getenv("ATLAS_SERVICES_DIR")); value != "" {
+	if value := strings.TrimSpace(os.Getenv("SWP_SERVICES_DIR")); value != "" {
 		return value
 	}
 	if runtime.GOOS == "windows" {
@@ -326,7 +326,7 @@ func defaultServicesDir() string {
 		if programData == "" {
 			programData = `C:\ProgramData`
 		}
-		return filepath.Join(programData, "Atlas", "services.d")
+		return filepath.Join(programData, "SuperWisdom", "services.d")
 	}
 	return filepath.Join(".", "data", "services.d")
 }
@@ -339,26 +339,26 @@ func defaultAuditPath() string {
 	if programData == "" {
 		programData = `C:\ProgramData`
 	}
-	return filepath.Join(programData, "Atlas", "audit", "actions.jsonl")
+	return filepath.Join(programData, "SuperWisdom", "audit", "actions.jsonl")
 }
 
 func defaultUninstallStateDir() string {
-	return filepath.Join(defaultAtlasDataDir(), "state", "uninstall.d")
+	return filepath.Join(defaultSuperWisdomDataDir(), "state", "uninstall.d")
 }
 
 func defaultRetiredDir() string {
-	return filepath.Join(defaultAtlasDataDir(), "retired.d")
+	return filepath.Join(defaultSuperWisdomDataDir(), "retired.d")
 }
 
 func defaultRetiredDeleteStateDir() string {
-	return filepath.Join(defaultAtlasDataDir(), "state", "retired-delete.d")
+	return filepath.Join(defaultSuperWisdomDataDir(), "state", "retired-delete.d")
 }
 
 func defaultDeployStateDir() string {
-	return filepath.Join(defaultAtlasDataDir(), "state", "deploy.d")
+	return filepath.Join(defaultSuperWisdomDataDir(), "state", "deploy.d")
 }
 
-func defaultAtlasDataDir() string {
+func defaultSuperWisdomDataDir() string {
 	if runtime.GOOS != "windows" {
 		return filepath.Join(".", "data")
 	}
@@ -366,7 +366,7 @@ func defaultAtlasDataDir() string {
 	if programData == "" {
 		programData = `C:\ProgramData`
 	}
-	return filepath.Join(programData, "Atlas")
+	return filepath.Join(programData, "SuperWisdom")
 }
 
 func ingressConfigured(cfg options) bool {

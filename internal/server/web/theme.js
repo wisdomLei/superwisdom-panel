@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const STORAGE_KEY = "atlas.theme";
+  const STORAGE_KEY = "superwisdom.theme";
   const modes = ["system", "light", "dark"];
   const options = [
     { mode: "system", label: "自动", icon: "system", title: "跟随系统主题" },
@@ -115,7 +115,7 @@
     buildControls();
   }
 
-  window.AtlasTheme = {
+  window.SuperWisdomTheme = {
     get mode() {
       return mode;
     },

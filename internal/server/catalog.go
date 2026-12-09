@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/health"
-	"atlas.local/atlas-console/internal/manifest"
-	"atlas.local/atlas-console/internal/registry"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/health"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/registry"
 )
 
 type CatalogOptions struct {

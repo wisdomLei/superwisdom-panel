@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  将本文件复制为 superwisdom-panel-service.xml，与 superwisdom-panel-service.exe
+  （由 winsw.exe 重命名而来）放在同一目录。
+
+  先确认 C:\ProgramData\SuperWisdom\secrets\admin-password.txt 存在，且只允许
+  SYSTEM 和管理员读取。不要在这个 XML 里明文写密码。
+
+  安装：
+    .\superwisdom-panel-service.exe install
+    .\superwisdom-panel-service.exe start
+-->
+<service>
+  <id>SuperWisdom.Panel</id>
+  <name>SuperWisdom panel</name>
+  <description>SuperWisdom internal service catalogue and Windows SCM control panel.</description>
+
+  <executable>%BASE%\superwisdom-panel.exe</executable>
+  <arguments>-listen 127.0.0.1:32684 -services-dir "C:\ProgramData\SuperWisdom\services.d" -control -admin-user admin -admin-password-file "C:\ProgramData\SuperWisdom\secrets\admin-password.txt" -audit "C:\ProgramData\SuperWisdom\audit\actions.jsonl" -managed-roots D:\ -protected-services SuperWisdom.Panel,SuperWisdom.Nginx -uninstall-state-dir "C:\ProgramData\SuperWisdom\state\uninstall.d" -retired-dir "C:\ProgramData\SuperWisdom\retired.d" -retired-delete-state-dir "C:\ProgramData\SuperWisdom\state\retired-delete.d" -deploy-root "D:\SuperWisdomApps" -winsw-exe "C:\ProgramData\SuperWisdom\console\superwisdom-panel-service.exe" -deploy-state-dir "C:\ProgramData\SuperWisdom\state\deploy.d"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <stoptimeout>15 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="none"/>
+
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

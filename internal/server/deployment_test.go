@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/auth"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/deploy"
-	"atlas.local/atlas-console/internal/health"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/auth"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/health"
 )
 
 type deploymentTestApp struct {
@@ -31,7 +31,7 @@ func newDeploymentTestApp(t *testing.T) deploymentTestApp {
 	t.Helper()
 	root := t.TempDir()
 	servicesDir := filepath.Join(root, "services.d")
-	deployRoot := filepath.Join(root, "AtlasApps")
+	deployRoot := filepath.Join(root, "SuperWisdomApps")
 	for _, directory := range []string{servicesDir, deployRoot} {
 		if err := os.MkdirAll(directory, 0o750); err != nil {
 			t.Fatal(err)
@@ -58,12 +58,12 @@ func newDeploymentTestApp(t *testing.T) deploymentTestApp {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"Atlas.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx"},
 		WinSWExe:          winsw,
 		StateDir:          filepath.Join(root, "state"),
 		Control:           controlManager,
 		Audit:             auditLogger,
-		IngressDomain:     "atlas.example.com",
+		IngressDomain:     "panel.example.com",
 		AvailableDisk: func(string) (uint64, error) {
 			return 1 << 40, nil
 		},
@@ -119,17 +119,17 @@ func deploymentPackage(t *testing.T) ([]byte, string) {
 		Version:     "1.0.0",
 		Name:        "Sample App",
 		Description: "HTTP deployment fixture",
-		Homepage:    "https://sample.atlas.example.com",
+		Homepage:    "https://sample.panel.example.com",
 		Health:      "http://127.0.0.1:32123/healthz",
 		Build:       &deploy.BuildSpec{Command: "go"},
 		Package:     deploy.PackageSpec{Include: []string{"dist/**"}},
 		Service: deploy.ServiceSpec{
-			Name:             "Atlas.Sample",
+			Name:             "SuperWisdom.Sample",
 			Entrypoint:       "dist/sample.exe",
 			WorkingDirectory: ".",
 		},
 		Ingress: &deploy.IngressSpec{
-			Host:     "sample.atlas.example.com",
+			Host:     "sample.panel.example.com",
 			Upstream: "127.0.0.1:32123",
 		},
 	}
@@ -184,8 +184,8 @@ func TestDeploymentHTTPWorkflow(t *testing.T) {
 		bytes.NewReader(fixture.packageBytes),
 	)
 	uploadRequest.Header.Set("Authorization", "Bearer "+created.Value)
-	uploadRequest.Header.Set("X-Atlas-Service-ID", "sample-app")
-	uploadRequest.Header.Set("X-Atlas-Package-SHA256", fixture.packageHash)
+	uploadRequest.Header.Set("X-SuperWisdom-Service-ID", "sample-app")
+	uploadRequest.Header.Set("X-SuperWisdom-Package-SHA256", fixture.packageHash)
 	uploadRequest.Header.Set("Content-Type", "application/zip")
 	uploadRecorder := perform(fixture.app.server, uploadRequest)
 	if uploadRecorder.Code != http.StatusCreated {
@@ -202,7 +202,7 @@ func TestDeploymentHTTPWorkflow(t *testing.T) {
 
 	agentGet := httptest.NewRequest(http.MethodGet, "/api/agent/deployments/"+job.ID, nil)
 	agentGet.Header.Set("Authorization", "Bearer "+created.Value)
-	agentGet.Header.Set("X-Atlas-Service-ID", "sample-app")
+	agentGet.Header.Set("X-SuperWisdom-Service-ID", "sample-app")
 	agentRecorder := perform(fixture.app.server, agentGet)
 	if agentRecorder.Code != http.StatusOK {
 		t.Fatalf("agent get status = %d, body = %s", agentRecorder.Code, agentRecorder.Body.String())
@@ -213,7 +213,7 @@ func TestDeploymentHTTPWorkflow(t *testing.T) {
 		t.Fatalf("services status = %d", servicesRecorder.Code)
 	}
 	servicesBody := servicesRecorder.Body.String()
-	for _, forbidden := range []string{"installRoot", "packageSha256", `"release"`, "AtlasApps"} {
+	for _, forbidden := range []string{"installRoot", "packageSha256", `"release"`, "SuperWisdomApps"} {
 		if strings.Contains(servicesBody, forbidden) {
 			t.Fatalf("public services response contains %q: %s", forbidden, servicesBody)
 		}
@@ -254,7 +254,7 @@ func TestDeploymentHTTPWorkflow(t *testing.T) {
 		nil,
 	)
 	revokeRequest.AddCookie(cookie)
-	revokeRequest.Header.Set("X-Atlas-CSRF", "1")
+	revokeRequest.Header.Set("X-SuperWisdom-CSRF", "1")
 	revokeRecorder := perform(fixture.app.server, revokeRequest)
 	if revokeRecorder.Code != http.StatusOK {
 		t.Fatalf("revoke status = %d, body = %s", revokeRecorder.Code, revokeRecorder.Body.String())
@@ -275,21 +275,21 @@ func TestDeploymentEndpointsRequireAuthAndCSRF(t *testing.T) {
 		"serviceId": "sample-app",
 	})
 	missingCSRF.AddCookie(cookie)
-	missingCSRF.Header.Del("X-Atlas-CSRF")
+	missingCSRF.Header.Del("X-SuperWisdom-CSRF")
 	if recorder := perform(fixture.app.server, missingCSRF); recorder.Code != http.StatusForbidden {
 		t.Fatalf("missing CSRF status = %d", recorder.Code)
 	}
 
 	upload := httptest.NewRequest(http.MethodPost, "/api/agent/deployments", bytes.NewReader(fixture.packageBytes))
-	upload.Header.Set("X-Atlas-Service-ID", "sample-app")
-	upload.Header.Set("X-Atlas-Package-SHA256", fixture.packageHash)
+	upload.Header.Set("X-SuperWisdom-Service-ID", "sample-app")
+	upload.Header.Set("X-SuperWisdom-Package-SHA256", fixture.packageHash)
 	upload.Header.Set("Content-Type", "application/zip")
 	if recorder := perform(fixture.app.server, upload); recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated upload status = %d", recorder.Code)
 	}
 
 	agentGet := httptest.NewRequest(http.MethodGet, "/api/agent/deployments/dep-missing", nil)
-	agentGet.Header.Set("X-Atlas-Service-ID", "sample-app")
+	agentGet.Header.Set("X-SuperWisdom-Service-ID", "sample-app")
 	if recorder := perform(fixture.app.server, agentGet); recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated agent get status = %d", recorder.Code)
 	}
@@ -299,6 +299,6 @@ func deploymentJSONRequest(method, target string, value any) *http.Request {
 	data, _ := json.Marshal(value)
 	request := httptest.NewRequest(method, target, bytes.NewReader(data))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	return request
 }

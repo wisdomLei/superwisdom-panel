@@ -1,5 +1,5 @@
-// Package ingress manages the nginx site files that expose Atlas services on
-// https://<host>.<domain>. Atlas only writes files inside its own sites
+// Package ingress manages the nginx site files that expose SuperWisdom services on
+// https://<host>.<domain>. SuperWisdom only writes files inside its own sites
 // directory; the main nginx configuration include remains a manual prerequisite.
 package ingress
 
@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	markerPrefix           = "# Managed by Atlas Console; service id: "
+	markerPrefix           = "# Managed by SuperWisdom panel; service id: "
 	defaultCommandTimeout  = 30 * time.Second
 	serviceIDPatternString = `^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`
 )
@@ -33,7 +33,7 @@ var (
 	domainPattern    = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
 )
 
-// Site is one Atlas-managed HTTPS endpoint.
+// Site is one SuperWisdom-managed HTTPS endpoint.
 type Site struct {
 	ServiceID string
 	Host      string
@@ -73,7 +73,7 @@ type Options struct {
 	Timeout     time.Duration
 }
 
-// Manager writes Atlas-owned site files and reloads nginx after every change.
+// Manager writes SuperWisdom-owned site files and reloads nginx after every change.
 type Manager struct {
 	executable  string
 	prefix      string
@@ -87,7 +87,7 @@ type Manager struct {
 	runCommand  func(context.Context, string, string, ...string) ([]byte, error)
 }
 
-// New validates the nginx layout. Atlas never edits the main configuration; the
+// New validates the nginx layout. SuperWisdom never edits the main configuration; the
 // include of SitesDir must already be present.
 func New(options Options) (*Manager, error) {
 	executable, err := absoluteLocalFile(options.Executable, "nginx executable")
@@ -140,7 +140,7 @@ func New(options Options) (*Manager, error) {
 	}
 	domain := strings.ToLower(strings.TrimSpace(options.Domain))
 	if !domainPattern.MatchString(domain) {
-		return nil, errors.New("ingress domain must be a lowercase DNS name such as atlas.example.com")
+		return nil, errors.New("ingress domain must be a lowercase DNS name such as panel.example.com")
 	}
 
 	manager := &Manager{
@@ -176,7 +176,7 @@ server {
     ssl_certificate     %s;
     ssl_certificate_key %s;
     ssl_protocols       TLSv1.2 TLSv1.3;
-    ssl_session_cache   shared:atlas_ingress:10m;
+    ssl_session_cache   shared:superwisdom_ingress:10m;
     ssl_session_timeout 1d;
 
     server_tokens off;
@@ -224,7 +224,7 @@ func (m *Manager) Apply(ctx context.Context, site Site) (Change, error) {
 	if exists {
 		id, ok := markerID(previous)
 		if !ok || id != site.ServiceID {
-			return Change{}, fmt.Errorf("nginx site %s is not managed by Atlas; refusing to overwrite", path)
+			return Change{}, fmt.Errorf("nginx site %s is not managed by SuperWisdom; refusing to overwrite", path)
 		}
 	}
 	change := Change{
@@ -250,7 +250,7 @@ func (m *Manager) Apply(ctx context.Context, site Site) (Change, error) {
 	return change, nil
 }
 
-// Remove deletes an Atlas-managed site. A missing file is not an error.
+// Remove deletes a SuperWisdom-managed site. A missing file is not an error.
 func (m *Manager) Remove(ctx context.Context, serviceID string) (Change, error) {
 	if !serviceIDPattern.MatchString(strings.TrimSpace(serviceID)) {
 		return Change{}, errors.New("invalid service id")
@@ -265,7 +265,7 @@ func (m *Manager) Remove(ctx context.Context, serviceID string) (Change, error) 
 	}
 	id, ok := markerID(previous)
 	if !ok || id != serviceID {
-		return Change{}, fmt.Errorf("nginx site %s is not managed by Atlas; refusing to remove it", path)
+		return Change{}, fmt.Errorf("nginx site %s is not managed by SuperWisdom; refusing to remove it", path)
 	}
 	change := Change{
 		ServiceID:      serviceID,
@@ -290,7 +290,7 @@ func (m *Manager) Restore(ctx context.Context, change Change) error {
 		return nil
 	}
 	if !pathWithin(change.Path, m.sitesDir) {
-		return errors.New("nginx site change refers to a path outside the Atlas sites directory")
+		return errors.New("nginx site change refers to a path outside the SuperWisdom sites directory")
 	}
 	return m.restoreFile(ctx, change)
 }

@@ -1,10 +1,10 @@
 {
-  "contract": "atlas-deploy/v1",
+  "contract": "superwisdom-deploy/v1",
   "id": "example-service",
   "version": "1.0.0",
   "name": "Example Service",
-  "description": "Example Atlas-managed Windows service.",
-  "homepage": "https://example-service.atlas.example.com",
+  "description": "Example SuperWisdom-managed Windows service.",
+  "homepage": "https://example-service.panel.example.com",
   "health": "http://127.0.0.1:32685/healthz",
   "build": {
     "command": "go",
@@ -22,11 +22,11 @@
     ]
   },
   "service": {
-    "name": "Atlas.ExampleService",
+    "name": "SuperWisdom.ExampleService",
     "entrypoint": "dist/sample-service.exe",
     "workingDirectory": "dist",
     "environment": {
-      "ATLAS_ENV_FILE": "D:\\AtlasApps\\example-service\\config\\app.env"
+      "SWP_ENV_FILE": "D:\\SuperWisdomApps\\example-service\\config\\app.env"
     },
     "startTimeoutSeconds": 60
   },
@@ -40,7 +40,7 @@
     "keep": 2
   },
   "ingress": {
-    "host": "example-service.atlas.example.com",
+    "host": "example-service.panel.example.com",
     "upstream": "127.0.0.1:32685"
   }
 }

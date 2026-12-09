@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/ingress"
-	"atlas.local/atlas-console/internal/manifest"
-	"atlas.local/atlas-console/internal/registry"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/registry"
 )
 
 const (
@@ -151,7 +151,7 @@ func New(options Options) (*Manager, error) {
 		}
 		roots = append(roots, root)
 	}
-	protected := map[string]struct{}{"atlas.console": {}}
+	protected := map[string]struct{}{"superwisdom.panel": {}}
 	for _, name := range options.ProtectedServices {
 		name = strings.TrimSpace(name)
 		if name != "" {
@@ -478,7 +478,7 @@ func (m *Manager) quarantinePathProblem(record *operationRecord) string {
 	}
 	expectedRoot := m.expectedQuarantineRoot(record.Directory)
 	if expectedRoot == "" || !strings.EqualFold(filepath.Dir(clean), expectedRoot) {
-		return "隔离目录不在项目所在卷的 _atlas-retired 下"
+		return "隔离目录不在项目所在卷的 _superwisdom-retired 下"
 	}
 	if !strings.HasPrefix(strings.ToLower(filepath.Base(clean)), strings.ToLower(record.ID)+"-") {
 		return "隔离目录名称与服务 ID 不匹配"
@@ -688,7 +688,7 @@ func quarantineRoot(directory string) string {
 	if volume == "" {
 		return ""
 	}
-	return filepath.Join(volume+string(filepath.Separator), "_atlas-retired")
+	return filepath.Join(volume+string(filepath.Separator), "_superwisdom-retired")
 }
 
 func sameVolume(left, right string) bool {

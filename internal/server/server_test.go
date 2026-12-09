@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/auth"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/health"
-	"atlas.local/atlas-console/internal/management"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/auth"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/health"
+	"github.com/wisdomLei/superwisdom-panel/internal/management"
 )
 
 const testManifest = `{
@@ -26,11 +26,11 @@ const testManifest = `{
   "id": "sample-app",
   "name": "Sample App",
   "description": "Private family photos",
-  "homepage": "https://sample.atlas.example.com",
+  "homepage": "https://sample.panel.example.com",
   "tags": ["photos"],
   "control": {
     "type": "windows-service",
-    "target": "Atlas.SampleApp",
+    "target": "SuperWisdom.SampleApp",
     "actions": ["start", "restart"]
   },
   "management": {
@@ -261,7 +261,7 @@ func TestReadOnlyAPIs(t *testing.T) {
 	for _, leaked := range []string{
 		`D:\\sample-app`,
 		`"management"`,
-		`_atlas-retired`,
+		`_superwisdom-retired`,
 		`retired.d`,
 		`retired-delete`,
 		`"deletion"`,
@@ -298,14 +298,14 @@ func TestLoginValidation(t *testing.T) {
 	app := newTestApp(t, true)
 
 	noCSRF := loginRequestFor("/api/login", "admin", "secret")
-	noCSRF.Header.Del("X-Atlas-CSRF")
+	noCSRF.Header.Del("X-SuperWisdom-CSRF")
 	if recorder := perform(app.server, noCSRF); recorder.Code != http.StatusForbidden {
 		t.Fatalf("missing CSRF status = %d", recorder.Code)
 	}
 
 	wrongContentType := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{}`))
 	wrongContentType.Header.Set("Content-Type", "text/plain")
-	wrongContentType.Header.Set("X-Atlas-CSRF", "1")
+	wrongContentType.Header.Set("X-SuperWisdom-CSRF", "1")
 	if recorder := perform(app.server, wrongContentType); recorder.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("wrong content type status = %d", recorder.Code)
 	}
@@ -322,7 +322,7 @@ func TestServiceAction(t *testing.T) {
 
 	request := httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/start", nil)
 	request.AddCookie(cookie)
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	request.RemoteAddr = "192.0.2.50:54321"
 	recorder := perform(app.server, request)
 	if recorder.Code != http.StatusOK {
@@ -345,14 +345,14 @@ func TestServiceAction(t *testing.T) {
 
 	request = httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/stop", nil)
 	request.AddCookie(cookie)
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	if recorder := perform(app.server, request); recorder.Code != http.StatusForbidden {
 		t.Fatalf("unauthorized action status = %d", recorder.Code)
 	}
 
 	request = httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/explode", nil)
 	request.AddCookie(cookie)
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	if recorder := perform(app.server, request); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("invalid action status = %d", recorder.Code)
 	}
@@ -364,7 +364,7 @@ func TestServiceAction(t *testing.T) {
 func TestServiceActionRequiresAuthentication(t *testing.T) {
 	app := newTestApp(t, true)
 	request := httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/start", nil)
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	recorder := perform(app.server, request)
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
@@ -379,7 +379,7 @@ func TestControlDisabled(t *testing.T) {
 	cookie := login(t, app)
 	request := httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/start", nil)
 	request.AddCookie(cookie)
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	recorder := perform(app.server, request)
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
@@ -410,7 +410,7 @@ func TestManagementEndpointsRequireAuthentication(t *testing.T) {
 	uninstallRequest := uninstallRequestFor(management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	})
 	if recorder := perform(app.server, uninstallRequest); recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("uninstall status = %d, body = %s", recorder.Code, recorder.Body.String())
@@ -429,7 +429,7 @@ func TestServiceManagementInfo(t *testing.T) {
 			DirectoryExists:      true,
 			DirectoryIsDirectory: true,
 			Size:                 management.SizeInfo{Status: "unavailable"},
-			Target:               "Atlas.SampleApp",
+			Target:               "SuperWisdom.SampleApp",
 			Uninstall: management.UninstallInfo{
 				Declared:  true,
 				Mode:      "quarantine",
@@ -473,9 +473,9 @@ func TestServiceLogs(t *testing.T) {
 		logsPage: management.LogsPage{
 			ID: "sample-app",
 			Files: []management.LogFile{
-				{Path: "winsw/atlas-sample-app-service.err.log", Size: 349908, ModifiedAt: modified},
+				{Path: "winsw/superwisdom-sample-app-service.err.log", Size: 349908, ModifiedAt: modified},
 			},
-			Selected:  "winsw/atlas-sample-app-service.err.log",
+			Selected:  "winsw/superwisdom-sample-app-service.err.log",
 			Content:   "last line\n",
 			Truncated: true,
 		},
@@ -485,7 +485,7 @@ func TestServiceLogs(t *testing.T) {
 
 	request := httptest.NewRequest(
 		http.MethodGet,
-		"/api/services/sample-app/logs?file=winsw%2Fatlas-sample-app-service.err.log",
+		"/api/services/sample-app/logs?file=winsw%2Fsuperwisdom-sample-app-service.err.log",
 		nil,
 	)
 	request.AddCookie(cookie)
@@ -494,12 +494,12 @@ func TestServiceLogs(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
 	}
 	if managementService.logsID != "sample-app" ||
-		managementService.logsFile != "winsw/atlas-sample-app-service.err.log" {
+		managementService.logsFile != "winsw/superwisdom-sample-app-service.err.log" {
 		t.Fatalf("logs call = id:%q file:%q", managementService.logsID, managementService.logsFile)
 	}
 	var page management.LogsPage
 	decodeResponse(t, recorder, &page)
-	if page.Selected != "winsw/atlas-sample-app-service.err.log" ||
+	if page.Selected != "winsw/superwisdom-sample-app-service.err.log" ||
 		page.Content != "last line\n" ||
 		!page.Truncated ||
 		len(page.Files) != 1 {
@@ -543,7 +543,7 @@ func TestUninstallService(t *testing.T) {
 	app := newTestApp(t, true)
 	operation := &management.OperationInfo{
 		State:          management.OperationCompleted,
-		QuarantinePath: `D:\_atlas-retired\sample-app-20261120T000000Z`,
+		QuarantinePath: `D:\_superwisdom-retired\sample-app-20261120T000000Z`,
 		Steps: []management.StepResult{
 			{Name: management.StepStop, Status: management.StepSucceeded},
 			{Name: management.StepMove, Status: management.StepSucceeded},
@@ -566,7 +566,7 @@ func TestUninstallService(t *testing.T) {
 	payload := management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}
 	request := uninstallRequestFor(payload)
 	request.AddCookie(cookie)
@@ -603,10 +603,10 @@ func TestUninstallRequiresCSRF(t *testing.T) {
 	request := uninstallRequestFor(management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	})
 	request.AddCookie(cookie)
-	request.Header.Del("X-Atlas-CSRF")
+	request.Header.Del("X-SuperWisdom-CSRF")
 	if recorder := perform(app.server, request); recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
 	}
@@ -624,7 +624,7 @@ func TestUninstallControlDisabled(t *testing.T) {
 	request := uninstallRequestFor(management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	})
 	request.AddCookie(cookie)
 	if recorder := perform(app.server, request); recorder.Code != http.StatusForbidden {
@@ -648,7 +648,7 @@ func TestManagementUnavailable(t *testing.T) {
 	uninstallRequest := uninstallRequestFor(management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	})
 	uninstallRequest.AddCookie(cookie)
 	if recorder := perform(app.server, uninstallRequest); recorder.Code != http.StatusServiceUnavailable {
@@ -664,7 +664,7 @@ func TestManagementErrorKeepsOperation(t *testing.T) {
 			Message: "归档清单失败",
 			Operation: &management.OperationInfo{
 				State:          management.OperationPartial,
-				QuarantinePath: `D:\_atlas-retired\sample-app-20261120T000000Z`,
+				QuarantinePath: `D:\_superwisdom-retired\sample-app-20261120T000000Z`,
 				CanResume:      true,
 				Steps: []management.StepResult{
 					{Name: management.StepStop, Status: management.StepSucceeded},
@@ -681,7 +681,7 @@ func TestManagementErrorKeepsOperation(t *testing.T) {
 	request := uninstallRequestFor(management.UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: `D:\sample-app`,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	})
 	request.AddCookie(cookie)
 	recorder := perform(app.server, request)
@@ -730,8 +730,8 @@ func TestRetiredServiceListAndInfo(t *testing.T) {
 		Key:                "retired-key-a",
 		ID:                 "sample-app",
 		ServiceName:        "Sample App",
-		QuarantinePath:     `D:\_atlas-retired\retired-key-a`,
-		ArchivePath:        `C:\ProgramData\Atlas\retired.d\retired-key-a.json`,
+		QuarantinePath:     `D:\_superwisdom-retired\retired-key-a`,
+		ArchivePath:        `C:\ProgramData\SuperWisdom\retired.d\retired-key-a.json`,
 		OperationUpdatedAt: updatedAt,
 		CanDelete:          true,
 	}
@@ -788,8 +788,8 @@ func TestDeleteRetiredServiceStartsJob(t *testing.T) {
 
 	payload := management.RetiredDeleteRequest{
 		ConfirmID:          "sample-app",
-		QuarantinePath:     `D:\_atlas-retired\retired-key-a`,
-		ArchivePath:        `C:\ProgramData\Atlas\retired.d\retired-key-a.json`,
+		QuarantinePath:     `D:\_superwisdom-retired\retired-key-a`,
+		ArchivePath:        `C:\ProgramData\SuperWisdom\retired.d\retired-key-a.json`,
 		OperationUpdatedAt: time.Date(2026, 11, 20, 15, 10, 38, 0, time.UTC),
 	}
 	request := retiredDeleteRequestFor(job.Key, payload)
@@ -829,7 +829,7 @@ func TestDeleteRetiredServiceRequiresCSRFAndControl(t *testing.T) {
 
 	request := retiredDeleteRequestFor("retired-key-a", payload)
 	request.AddCookie(cookie)
-	request.Header.Del("X-Atlas-CSRF")
+	request.Header.Del("X-SuperWisdom-CSRF")
 	if recorder := perform(app.server, request); recorder.Code != http.StatusForbidden {
 		t.Fatalf("csrf status = %d, body = %s", recorder.Code, recorder.Body.String())
 	}
@@ -880,7 +880,7 @@ func TestDeleteRetiredServiceRequiresJSON(t *testing.T) {
 			)
 			request.AddCookie(cookie)
 			request.Header.Set("Content-Type", test.contentType)
-			request.Header.Set("X-Atlas-CSRF", "1")
+			request.Header.Set("X-SuperWisdom-CSRF", "1")
 			recorder := perform(app.server, request)
 			if recorder.Code != test.status {
 				t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
@@ -976,7 +976,7 @@ func TestProxyClientIdentityAndSecureCookie(t *testing.T) {
 
 	action := httptest.NewRequest(http.MethodPost, "/api/services/sample-app/actions/start", nil)
 	action.AddCookie(cookies[0])
-	action.Header.Set("X-Atlas-CSRF", "1")
+	action.Header.Set("X-SuperWisdom-CSRF", "1")
 	action.RemoteAddr = "127.0.0.1:45678"
 	action.Header.Set("X-Forwarded-For", "203.0.113.9, 198.51.100.20")
 	if result := perform(app.server, action); result.Code != http.StatusOK {
@@ -1036,7 +1036,7 @@ func loginRequestFor(target, username, rawPassword string) *http.Request {
 	body, _ := json.Marshal(loginRequest{Username: username, Password: rawPassword})
 	request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(string(body)))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	return request
 }
 
@@ -1048,7 +1048,7 @@ func uninstallRequestFor(payload management.UninstallRequest) *http.Request {
 		strings.NewReader(string(body)),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	return request
 }
 
@@ -1060,7 +1060,7 @@ func retiredDeleteRequestFor(key string, payload management.RetiredDeleteRequest
 		strings.NewReader(string(body)),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Atlas-CSRF", "1")
+	request.Header.Set("X-SuperWisdom-CSRF", "1")
 	return request
 }
 

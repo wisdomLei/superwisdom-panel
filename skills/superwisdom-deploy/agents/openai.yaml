@@ -1,0 +1,4 @@
+interface:
+  display_name: "SuperWisdom 项目部署"
+  short_description: "把 Windows 服务项目准备并部署到 SuperWisdom"
+  default_prompt: "使用 $superwisdom-deploy 检查本项目并准备 SuperWisdom 部署；完成本地验证后先询问我，再上传到 20 服务器。"

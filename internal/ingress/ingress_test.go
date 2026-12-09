@@ -69,7 +69,7 @@ type ingressFixture struct {
 func newIngressFixture(t *testing.T, certificateHost string) *ingressFixture {
 	t.Helper()
 	root := t.TempDir()
-	sitesDir := filepath.Join(root, "conf", "atlas.d")
+	sitesDir := filepath.Join(root, "conf", "superwisdom.d")
 	if err := os.MkdirAll(sitesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func newIngressFixture(t *testing.T, certificateHost string) *ingressFixture {
 		SitesDir:    sitesDir,
 		Certificate: certificate,
 		PrivateKey:  privateKey,
-		Domain:      "atlas.example.com",
+		Domain:      "panel.example.com",
 		Timeout:     time.Second,
 	})
 	if err != nil {
@@ -110,13 +110,13 @@ func newIngressFixture(t *testing.T, certificateHost string) *ingressFixture {
 func sampleSite() Site {
 	return Site{
 		ServiceID: "sample-bot",
-		Host:      "sample-bot.atlas.example.com",
+		Host:      "sample-bot.panel.example.com",
 		Upstream:  "127.0.0.1:8090",
 	}
 }
 
 func TestApplyWritesSiteAndReloads(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
+	f := newIngressFixture(t, "*.panel.example.com")
 	change, err := f.manager.Apply(context.Background(), sampleSite())
 	if err != nil {
 		t.Fatalf("Apply() error = %v", err)
@@ -130,8 +130,8 @@ func TestApplyWritesSiteAndReloads(t *testing.T) {
 	}
 	text := string(data)
 	for _, want := range []string{
-		"# Managed by Atlas Console; service id: sample-bot.",
-		"server_name sample-bot.atlas.example.com;",
+		"# Managed by SuperWisdom panel; service id: sample-bot.",
+		"server_name sample-bot.panel.example.com;",
 		"proxy_pass http://127.0.0.1:8090;",
 		"proxy_set_header Connection $connection_upgrade;",
 		"return 308 https://$host$request_uri;",
@@ -167,9 +167,9 @@ func TestApplyWritesSiteAndReloads(t *testing.T) {
 }
 
 func TestApplyRejectsHostConflict(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
-	existing := filepath.Join(f.root, "conf", "atlas.conf")
-	if err := os.WriteFile(existing, []byte("server_name sample-bot.atlas.example.com;\n"), 0o600); err != nil {
+	f := newIngressFixture(t, "*.panel.example.com")
+	existing := filepath.Join(f.root, "conf", "superwisdom.conf")
+	if err := os.WriteFile(existing, []byte("server_name sample-bot.panel.example.com;\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.manager.Apply(context.Background(), sampleSite())
@@ -182,13 +182,13 @@ func TestApplyRejectsHostConflict(t *testing.T) {
 }
 
 func TestApplyRefusesForeignSiteFile(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
+	f := newIngressFixture(t, "*.panel.example.com")
 	path := filepath.Join(f.sitesDir, "sample-bot.conf")
 	if err := os.WriteFile(path, []byte("server { listen 80; }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.manager.Apply(context.Background(), sampleSite()); err == nil ||
-		!strings.Contains(err.Error(), "not managed by Atlas") {
+		!strings.Contains(err.Error(), "not managed by SuperWisdom") {
 		t.Fatalf("Apply() error = %v", err)
 	}
 	data, err := os.ReadFile(path)
@@ -198,25 +198,25 @@ func TestApplyRefusesForeignSiteFile(t *testing.T) {
 }
 
 func TestRemoveRefusesForeignSiteFile(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
+	f := newIngressFixture(t, "*.panel.example.com")
 	path := filepath.Join(f.sitesDir, "sample-bot.conf")
 	if err := os.WriteFile(path, []byte("server { listen 80; }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.manager.Remove(context.Background(), "sample-bot"); err == nil {
-		t.Fatal("Remove() removed a file Atlas does not own")
+		t.Fatal("Remove() removed a file SuperWisdom does not own")
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("foreign file missing: %v", err)
 	}
-	if _, err := f.manager.Remove(context.Background(), "atlas-missing"); err != nil {
+	if _, err := f.manager.Remove(context.Background(), "superwisdom-missing"); err != nil {
 		t.Fatalf("Remove(missing) error = %v", err)
 	}
 }
 
 func TestNewRequiresInclude(t *testing.T) {
 	root := t.TempDir()
-	sitesDir := filepath.Join(root, "conf", "atlas.d")
+	sitesDir := filepath.Join(root, "conf", "superwisdom.d")
 	if err := os.MkdirAll(sitesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -228,14 +228,14 @@ func TestNewRequiresInclude(t *testing.T) {
 	if err := os.WriteFile(mainConfig, []byte("http {}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	certificate, privateKey := writeTestCertificate(t, root, "*.atlas.example.com")
+	certificate, privateKey := writeTestCertificate(t, root, "*.panel.example.com")
 	_, err := New(Options{
 		Executable:  exe,
 		MainConfig:  mainConfig,
 		SitesDir:    sitesDir,
 		Certificate: certificate,
 		PrivateKey:  privateKey,
-		Domain:      "atlas.example.com",
+		Domain:      "panel.example.com",
 	})
 	if err == nil || !strings.Contains(err.Error(), "does not include") {
 		t.Fatalf("New() error = %v", err)
@@ -251,7 +251,7 @@ func TestApplyRejectsCertificateThatDoesNotCoverHost(t *testing.T) {
 }
 
 func TestApplyRestoresWhenValidationCommandFails(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
+	f := newIngressFixture(t, "*.panel.example.com")
 	f.recorder.failTest = 1
 	if _, err := f.manager.Apply(context.Background(), sampleSite()); err == nil ||
 		!strings.Contains(err.Error(), "nginx -t failed") {
@@ -263,7 +263,7 @@ func TestApplyRestoresWhenValidationCommandFails(t *testing.T) {
 }
 
 func TestApplyRestoresWhenReloadFails(t *testing.T) {
-	f := newIngressFixture(t, "*.atlas.example.com")
+	f := newIngressFixture(t, "*.panel.example.com")
 	f.recorder.failReload = 1
 	if _, err := f.manager.Apply(context.Background(), sampleSite()); err == nil ||
 		!strings.Contains(err.Error(), "nginx reload failed") {

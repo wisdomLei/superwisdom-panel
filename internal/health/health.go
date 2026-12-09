@@ -89,7 +89,7 @@ func (c *Checker) Check(ctx context.Context, rawURL string) Result {
 		result.Error = "create health request"
 		return result
 	}
-	request.Header.Set("User-Agent", "Atlas-Console-Health/1")
+	request.Header.Set("User-Agent", "SuperWisdom-Panel-Health/1")
 	request.Header.Set("Accept", "application/json, text/plain;q=0.8, */*;q=0.1")
 
 	started := time.Now()

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
 )
 
 type scriptedControl struct {
@@ -95,7 +95,7 @@ func TestQuarantineFirstInstallLayoutAllowsMissingService(t *testing.T) {
 	destination, err := fixture.manager.quarantineFirstInstallLayout("job-1", jobRecord{
 		Job: Job{
 			InstallRoot:   installRoot,
-			TargetService: "Atlas.Sample",
+			TargetService: "SuperWisdom.Sample",
 		},
 	})
 	if err != nil {
@@ -122,7 +122,7 @@ func newExecFixture(t *testing.T) *execFixture {
 	t.Helper()
 	root := t.TempDir()
 	servicesDir := filepath.Join(root, "services.d")
-	deployRoot := filepath.Join(root, "AtlasApps")
+	deployRoot := filepath.Join(root, "SuperWisdomApps")
 	for _, directory := range []string{servicesDir, deployRoot} {
 		if err := os.MkdirAll(directory, 0o750); err != nil {
 			t.Fatal(err)
@@ -142,12 +142,12 @@ func newExecFixture(t *testing.T) *execFixture {
 		ServicesDir:       servicesDir,
 		DeployRoot:        deployRoot,
 		ManagedRoots:      []string{root},
-		ProtectedServices: []string{"Atlas.Nginx"},
+		ProtectedServices: []string{"SuperWisdom.Nginx"},
 		WinSWExe:          winsw,
 		StateDir:          filepath.Join(root, "state"),
 		Control:           controlManager,
 		Ingress:           ingressService,
-		IngressDomain:     "atlas.example.com",
+		IngressDomain:     "panel.example.com",
 		AvailableDisk: func(string) (uint64, error) {
 			return 1 << 40, nil
 		},
@@ -279,7 +279,7 @@ func TestExecuteFirstInstallPublishesManifest(t *testing.T) {
 	if string(data) != "first-version" {
 		t.Fatalf("installed payload = %q", data)
 	}
-	if _, err := os.Stat(filepath.Join(installRoot, "service", "Atlas.Sample.xml")); err != nil {
+	if _, err := os.Stat(filepath.Join(installRoot, "service", "SuperWisdom.Sample.xml")); err != nil {
 		t.Fatalf("WinSW config missing: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(installRoot, "config", "ingress.nginx.conf")); err != nil {
@@ -317,19 +317,19 @@ func TestExecuteFirstInstallPublishesManifest(t *testing.T) {
 }
 
 func TestBuildWinSWConfigUsesBaseRelativePaths(t *testing.T) {
-	record := jobRecord{Job: Job{InstallRoot: `D:\AtlasApps\sample`}}
+	record := jobRecord{Job: Job{InstallRoot: `D:\SuperWisdomApps\sample`}}
 	release := Release{
 		ID:     "sample",
 		Name:   "Sample",
 		Health: "http://127.0.0.1:12345/healthz",
 	}
-	release.Service.Name = "Atlas.Sample"
+	release.Service.Name = "SuperWisdom.Sample"
 	release.Service.Entrypoint = "dist/sample.exe"
 	release.Service.WorkingDirectory = "dist"
 	release.Service.Environment = map[string]string{
-		"ZETA":          "last",
-		"ALPHA":         "one&two",
-		"atlas_log_dir": `D:\untrusted`,
+		"ZETA":        "last",
+		"ALPHA":       "one&two",
+		"swp_log_dir": `D:\untrusted`,
 	}
 	release.Service.Arguments = []string{"-version", "1.0.0"}
 
@@ -343,7 +343,7 @@ func TestBuildWinSWConfigUsesBaseRelativePaths(t *testing.T) {
 		`<workingdirectory>%BASE%\..\app\dist</workingdirectory>`,
 		`<env name="ALPHA" value="one&amp;two"></env>`,
 		`<env name="ZETA" value="last"></env>`,
-		`<env name="ATLAS_LOG_DIR" value="%BASE%\..\logs"></env>`,
+		`<env name="SWP_LOG_DIR" value="%BASE%\..\logs"></env>`,
 		`<logpath>%BASE%\..\logs</logpath>`,
 	} {
 		if !strings.Contains(config, want) {
@@ -353,7 +353,7 @@ func TestBuildWinSWConfigUsesBaseRelativePaths(t *testing.T) {
 	if strings.Index(config, `name="ALPHA"`) > strings.Index(config, `name="ZETA"`) {
 		t.Fatalf("environment variables are not sorted:\n%s", config)
 	}
-	if strings.Count(strings.ToLower(config), `name="atlas_log_dir"`) != 1 ||
+	if strings.Count(strings.ToLower(config), `name="swp_log_dir"`) != 1 ||
 		strings.Contains(config, `D:\untrusted`) {
 		t.Fatalf("reserved log environment was not safely overwritten:\n%s", config)
 	}

@@ -1,19 +1,19 @@
-# Atlas Console
+# SuperWisdom panel
 
-Atlas Console 是运行在内网 Windows 服务器上的轻量服务面板。它把项目提供的
+SuperWisdom panel 是运行在内网 Windows 服务器上的轻量服务面板。它把项目提供的
 JSON 清单汇总成一个目录，展示描述、主页、健康状态，并可选地通过 Windows Service
 Control Manager（SCM）启动、停止或重启服务。
 
-> 文档中的 `192.0.2.10`、`atlas.example.com`、`C:\Users\<user>` 和服务名均为示例
+> 文档中的 `192.0.2.10`、`panel.example.com`、`C:\Users\<user>` 和服务名均为示例
 > 占位值，部署时替换为你的环境；入口域名通过 `-ingress-domain` 传入。
 
 目标入口：
 
-- 面板：`https://atlas.example.com`
-- 示例应用：`https://sample.atlas.example.com`
+- 面板：`https://panel.example.com`
+- 示例应用：`https://sample.panel.example.com`
 - 面板本机监听：`127.0.0.1:32684`
 
-Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不需要 Docker、WSL 或数据库。
+SuperWisdom 不扫描端口、不猜测进程、不执行清单里的命令，也不需要 Docker、WSL 或数据库。
 项目注册的唯一方式是发布一份严格校验的 `<id>.json` 清单。
 
 面板界面默认跟随系统的亮暗主题，也可以在右上角手动选择自动、浅色或深色；
@@ -24,7 +24,7 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 部署、日志和卸载管理信息只在管理员登录后加载。登录后，声明了日志目录的服务
 可以在详情里查看日志末尾内容，打开日志区时每 2 秒自动刷新，折叠或关闭抽屉后停止。
 
-> 服务器使用单个 `Atlas.Nginx` Windows 服务统一管理 nginx。本仓库保存程序、
+> 服务器使用单个 `SuperWisdom.Nginx` Windows 服务统一管理 nginx。本仓库保存程序、
 > 契约、部署模板和合并后的 nginx 入口配置；路由和 DNS 仍由独立设备负责。
 
 ## 网络边界
@@ -32,18 +32,18 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 ```text
 浏览器
   │
-  ├─ https://atlas.example.com
-  │     └─ Atlas.Nginx :443 ──> 127.0.0.1:32684  Atlas Console
+  ├─ https://panel.example.com
+  │     └─ SuperWisdom.Nginx :443 ──> 127.0.0.1:32684  SuperWisdom panel
   │
-  └─ https://sample.atlas.example.com
-        └─ Atlas.Nginx :443 ──> 127.0.0.1:32683  同一实例内的示例站点
-                                  └─ 127.0.0.1:8001  Atlas.SampleApp
+  └─ https://sample.panel.example.com
+        └─ SuperWisdom.Nginx :443 ──> 127.0.0.1:32683  同一实例内的示例站点
+                                  └─ 127.0.0.1:8001  SuperWisdom.SampleApp
 ```
 
-- 路由设备只负责路由和 DNS，不运行 Atlas，也不接受本项目的配置修改。
-- 应用主机上的 Atlas 只监听 loopback，由 `Atlas.Nginx` 提供 HTTPS 入口。
-- `80`、`443` 和 `32683` 由同一个 `Atlas.Nginx` 服务及同一份 nginx 配置管理。
-- Atlas 本身不进入 `services.d`，避免面板把自己停掉。
+- 路由设备只负责路由和 DNS，不运行 SuperWisdom，也不接受本项目的配置修改。
+- 应用主机上的 SuperWisdom 只监听 loopback，由 `SuperWisdom.Nginx` 提供 HTTPS 入口。
+- `80`、`443` 和 `32683` 由同一个 `SuperWisdom.Nginx` 服务及同一份 nginx 配置管理。
+- SuperWisdom 本身不进入 `services.d`，避免面板把自己停掉。
 
 ## 能力分级
 
@@ -51,25 +51,25 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 |---|---|---|
 | L1 | `control.type = "none"` | 展示名称、描述、标签和主页 |
 | L2 | 增加 `health` URL | 定期请求健康端点并显示状态 |
-| L3 | 增加 `control.type = "windows-service"` | 登录后按清单授权启停 `Atlas.*` 服务 |
+| L3 | 增加 `control.type = "windows-service"` | 登录后按清单授权启停 `SuperWisdom.*` 服务 |
 | L4 | 增加 `management.directory`、可选日志和卸载策略 | 登录后查看项目目录与日志，并执行可回滚的卸载 |
 
 示例：
 
 ```json
 {
-  "$schema": "https://atlas.example.com/contract/v1/schema.json",
+  "$schema": "https://panel.example.com/contract/v1/schema.json",
   "schemaVersion": 1,
   "id": "sample-app",
   "name": "Sample App",
   "description": "示例服务的清单描述。",
-  "homepage": "https://sample.atlas.example.com",
+  "homepage": "https://sample.panel.example.com",
   "tags": ["photos", "family"],
   "version": "1.0.0",
   "health": "http://127.0.0.1:32683/api/health",
   "control": {
     "type": "windows-service",
-    "target": "Atlas.SampleApp",
+    "target": "SuperWisdom.SampleApp",
     "actions": ["start", "stop", "restart"]
   },
   "management": {
@@ -84,8 +84,8 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 }
 ```
 
-示例应用后端现在由 WinSW 包装为 `Atlas.SampleApp` Windows 服务，并由
-`Atlas.Nginx` 继续提供 `32683` 的静态文件和反向代理入口。清单因此使用 L3，
+示例应用后端现在由 WinSW 包装为 `SuperWisdom.SampleApp` Windows 服务，并由
+`SuperWisdom.Nginx` 继续提供 `32683` 的静态文件和反向代理入口。清单因此使用 L3，
 面板可按授权启动、停止或重启后端；管理员还可以查看项目目录并执行卸载。
 
 ## 契约
@@ -95,14 +95,14 @@ Atlas 不扫描端口、不猜测进程、不执行清单里的命令，也不�
 - `/contract`：接入说明和下载入口
 - `/contract/v1/schema.json`：JSON Schema
 - `/contract/v1/template.json`：清单模板
-- `/contract/v1/atlas.deploy.schema.json`：本地推送部署描述
-- `/contract/v1/atlas.deploy.template.json`：部署描述模板
+- `/contract/v1/superwisdom.deploy.schema.json`：本地推送部署描述
+- `/contract/v1/superwisdom.deploy.template.json`：部署描述模板
 - `/contract/v1/winsw-template.xml`：Windows 服务包装模板
 - `/contract/v1/openapi.json`：面板 API
 - `/contract/v1/template.zip`：以上文件的压缩包
 
 契约版本是 `1.10.0`。服务清单仍使用 `schemaVersion: 1`，本地推送部署使用独立的
-`atlas-deploy/v1` 契约。不兼容的变更会使用新的 URL 命名空间，不会静默改变
+`superwisdom-deploy/v1` 契约。不兼容的变更会使用新的 URL 命名空间，不会静默改变
 v1 的含义。
 
 ## 本地开发
@@ -113,8 +113,8 @@ v1 的含义。
 go test ./...
 go vet ./...
 
-$env:ATLAS_SERVICES_DIR = "$PWD\data\services.d"
-go run .\cmd\atlas-console -listen 127.0.0.1:32684
+$env:SWP_SERVICES_DIR = "$PWD\data\services.d"
+go run .\cmd\superwisdom-panel -listen 127.0.0.1:32684
 ```
 
 浏览器打开 `http://127.0.0.1:32684`。默认控制功能关闭，只能查看和健康探测。
@@ -125,102 +125,102 @@ go run .\cmd\atlas-console -listen 127.0.0.1:32684
 $version = "1.0.0"
 $commit = (git rev-parse --short HEAD).Trim()
 $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-$ldflags = "-s -w -X atlas.local/atlas-console/internal/version.Version=$version " +
-  "-X atlas.local/atlas-console/internal/version.Commit=$commit " +
-  "-X atlas.local/atlas-console/internal/version.BuildDate=$buildDate"
+$ldflags = "-s -w -X github.com/wisdomLei/superwisdom-panel/internal/version.Version=$version " +
+  "-X github.com/wisdomLei/superwisdom-panel/internal/version.Commit=$commit " +
+  "-X github.com/wisdomLei/superwisdom-panel/internal/version.BuildDate=$buildDate"
 
-go build -trimpath -ldflags $ldflags -o bin\atlas-console.exe .\cmd\atlas-console
-go build -trimpath -ldflags $ldflags -o bin\atlasctl.exe .\cmd\atlasctl
+go build -trimpath -ldflags $ldflags -o bin\superwisdom-panel.exe .\cmd\superwisdom-panel
+go build -trimpath -ldflags $ldflags -o bin\swpctl.exe .\cmd\swpctl
 ```
 
 ## 清单工具
 
-`atlasctl` 用于生成、校验和发布清单。也可以直接手写 JSON，面板只认最终文件。
+`swpctl` 用于生成、校验和发布清单。也可以直接手写 JSON，面板只认最终文件。
 
 ```powershell
-.\bin\atlasctl.exe init -id my-service `
+.\bin\swpctl.exe init -id my-service `
   -name "My Service" `
   -description "内网项目说明" `
   -health http://127.0.0.1:8080/healthz `
   -tag internal
 
-.\bin\atlasctl.exe validate -file .\my-service.json
-.\bin\atlasctl.exe publish -file .\my-service.json `
-  -dir C:\ProgramData\Atlas\services.d
+.\bin\swpctl.exe validate -file .\my-service.json
+.\bin\swpctl.exe publish -file .\my-service.json `
+  -dir C:\ProgramData\SuperWisdom\services.d
 
-.\bin\atlasctl.exe doctor -dir C:\ProgramData\Atlas\services.d
+.\bin\swpctl.exe doctor -dir C:\ProgramData\SuperWisdom\services.d
 ```
 
-发布后最多几秒即可在面板看到，无需重启 Atlas。删除对应的
-`C:\ProgramData\Atlas\services.d\<id>.json` 即撤销注册。
+发布后最多几秒即可在面板看到，无需重启 SuperWisdom。删除对应的
+`C:\ProgramData\SuperWisdom\services.d\<id>.json` 即撤销注册。
 
 ## 面板配置
 
 只读模式：
 
 ```powershell
-.\atlas-console.exe `
+.\superwisdom-panel.exe `
   -listen 127.0.0.1:32684 `
-  -services-dir C:\ProgramData\Atlas\services.d
+  -services-dir C:\ProgramData\SuperWisdom\services.d
 ```
 
 启用服务控制时必须同时提供管理员密码和审计日志：
 
 ```powershell
-.\atlas-console.exe `
+.\superwisdom-panel.exe `
   -listen 127.0.0.1:32684 `
-  -services-dir C:\ProgramData\Atlas\services.d `
+  -services-dir C:\ProgramData\SuperWisdom\services.d `
   -control `
   -admin-user admin `
-  -admin-password-file C:\ProgramData\Atlas\secrets\admin-password.txt `
-  -audit C:\ProgramData\Atlas\audit\actions.jsonl
+  -admin-password-file C:\ProgramData\SuperWisdom\secrets\admin-password.txt `
+  -audit C:\ProgramData\SuperWisdom\audit\actions.jsonl
 ```
 
 如果还要启用卸载，必须明确指定允许操作的项目根目录。不要配置整个系统盘；
-只列出确实由 Atlas 管理且允许移动的目录：
+只列出确实由 SuperWisdom 管理且允许移动的目录：
 
 ```powershell
-.\atlas-console.exe `
+.\superwisdom-panel.exe `
   -listen 127.0.0.1:32684 `
-  -services-dir C:\ProgramData\Atlas\services.d `
+  -services-dir C:\ProgramData\SuperWisdom\services.d `
   -control `
   -admin-user admin `
-  -admin-password-file C:\ProgramData\Atlas\secrets\admin-password.txt `
-  -audit C:\ProgramData\Atlas\audit\actions.jsonl `
+  -admin-password-file C:\ProgramData\SuperWisdom\secrets\admin-password.txt `
+  -audit C:\ProgramData\SuperWisdom\audit\actions.jsonl `
   -managed-roots "D:\" `
-  -protected-services "Atlas.Console,Atlas.Nginx"
+  -protected-services "SuperWisdom.Panel,SuperWisdom.Nginx"
 ```
 
-密码也可以通过 `ATLAS_ADMIN_PASSWORD` 传入，但生产环境优先使用只允许
+密码也可以通过 `SWP_ADMIN_PASSWORD` 传入，但生产环境优先使用只允许
 `SYSTEM` 和管理员读取的密码文件。
 
 ### 登录凭据
 
 - 用户名来自 `-admin-user`，当前部署使用 `admin`。
 - 密码来自 `-admin-password-file`，当前路径是
-  `C:\ProgramData\Atlas\secrets\admin-password.txt`。
+  `C:\ProgramData\SuperWisdom\secrets\admin-password.txt`。
 - 没有内置密码或默认密码。密码文件不存在、为空或无法读取时，控制模式会拒绝启动。
-- 如果未指定密码文件，程序才会回退读取 `ATLAS_ADMIN_PASSWORD` 环境变量。
+- 如果未指定密码文件，程序才会回退读取 `SWP_ADMIN_PASSWORD` 环境变量。
 
 常用参数：
 
 | 参数 | 默认值 | 说明 |
 |---|---|---|
 | `-listen` | `127.0.0.1:32684` | 不要直接暴露到局域网 |
-| `-services-dir` | `C:\ProgramData\Atlas\services.d` | 清单目录 |
+| `-services-dir` | `C:\ProgramData\SuperWisdom\services.d` | 清单目录 |
 | `-control` | `false` | 开启 SCM 启停 |
 | `-audit` | 控制开启时使用默认审计路径 | JSONL 追加日志 |
 | `-health-timeout` | `3s` | 单个健康探测超时 |
 | `-allow-remote-health` | `false` | 允许探测私网地址 |
 | `-session-ttl` | `8h` | 管理员会话时长 |
 | `-managed-roots` | 空 | 允许卸载的本地根目录，用分号分隔，例如 `D:\` |
-| `-protected-services` | `Atlas.Console,Atlas.Nginx` | 永远禁止卸载的 Windows 服务 |
-| `-uninstall-state-dir` | `C:\ProgramData\Atlas\state\uninstall.d` | 持久化卸载操作记录 |
-| `-retired-dir` | `C:\ProgramData\Atlas\retired.d` | 归档已卸载服务的清单 |
-| `-retired-delete-state-dir` | `C:\ProgramData\Atlas\state\retired-delete.d` | 持久化隔离记录永久删除任务 |
-| `-deploy-root` | 空 | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\AtlasApps` |
+| `-protected-services` | `SuperWisdom.Panel,SuperWisdom.Nginx` | 永远禁止卸载的 Windows 服务 |
+| `-uninstall-state-dir` | `C:\ProgramData\SuperWisdom\state\uninstall.d` | 持久化卸载操作记录 |
+| `-retired-dir` | `C:\ProgramData\SuperWisdom\retired.d` | 归档已卸载服务的清单 |
+| `-retired-delete-state-dir` | `C:\ProgramData\SuperWisdom\state\retired-delete.d` | 持久化隔离记录永久删除任务 |
+| `-deploy-root` | 空 | 本地推送部署根目录，必须位于 `-managed-roots` 内，例如 `D:\SuperWisdomApps` |
 | `-winsw-exe` | 空 | 用于生成受控服务配置的固定 WinSW 可执行文件 |
-| `-deploy-state-dir` | `C:\ProgramData\Atlas\state\deploy.d` | 部署任务、令牌和待部署包状态目录 |
+| `-deploy-state-dir` | `C:\ProgramData\SuperWisdom\state\deploy.d` | 部署任务、令牌和待部署包状态目录 |
 | `-package-max-bytes` | `536870912` | 单个发布包上限，默认 512 MiB |
 | `-release-retention` | `3` | 每个服务保留的程序版本数量 |
 
@@ -231,16 +231,16 @@ go build -trimpath -ldflags $ldflags -o bin\atlasctl.exe .\cmd\atlasctl
 - `control.type = "windows-service"`；
 - 清单声明了 `management.uninstall.mode = "quarantine"`；
 - 项目目录位于 `-managed-roots` 内，且不是 UNC、设备路径、磁盘根目录或重解析点；
-- 服务不在 `-protected-services` 中，也不是 Atlas Console 自身。
+- 服务不在 `-protected-services` 中，也不是 SuperWisdom panel 自身。
 
 管理员必须输入服务 ID 才能提交。服务端会重新读取清单并核对页面看到的目录、
 Windows 服务名和当前快照，防止确认期间清单变化。实际步骤固定为：
 
 1. 停止 Windows 服务；
 2. 将项目目录原子移动到同卷
-   `<盘符>:\_atlas-retired\<id>-<UTC时间>`；
-3. 注销 `Atlas.*` Windows 服务；
-4. 将清单归档到 `C:\ProgramData\Atlas\retired.d`。
+   `<盘符>:\_superwisdom-retired\<id>-<UTC时间>`；
+3. 注销 `SuperWisdom.*` Windows 服务；
+4. 将清单归档到 `C:\ProgramData\SuperWisdom\retired.d`。
 
 卸载成功时，项目文件只被移动到隔离区，不会在卸载步骤中直接删除。若移动或注销失败，
 面板会回滚目录并保留操作记录；控制台重启后仍可查看状态并继续处理。DNS、nginx、
@@ -260,30 +260,30 @@ Windows 服务名和当前快照，防止确认期间清单变化。实际步骤
 
 ## 本地推送部署
 
-自研 Windows 服务项目可以在开发机上使用 `atlas.deploy.json` 和 `atlasctl`
-推送发布包。构建只在开发机执行；Atlas 只接收经过校验的成品包，不会执行包里的
+自研 Windows 服务项目可以在开发机上使用 `superwisdom.deploy.json` 和 `swpctl`
+推送发布包。构建只在开发机执行；SuperWisdom 只接收经过校验的成品包，不会执行包里的
 构建命令或任意脚本。首次安装和后续更新共用同一条固定流程。
 
 开发机上的基本用法：
 
 ```powershell
-atlasctl package -project D:\src\my-service
-atlasctl deploy -project D:\src\my-service `
-  -server https://atlas.example.com `
-  -token-file .\atlas-deploy-token.txt
-atlasctl deployment -server https://atlas.example.com `
-  -token-file .\atlas-deploy-token.txt `
+swpctl package -project D:\src\my-service
+swpctl deploy -project D:\src\my-service `
+  -server https://panel.example.com `
+  -token-file .\superwisdom-deploy-token.txt
+swpctl deployment -server https://panel.example.com `
+  -token-file .\superwisdom-deploy-token.txt `
   -service my-service -job dep-20261120-120000-ABCDEFG
 ```
 
-`atlasctl deploy --dry-run` 只在本机构建和校验，不上传。上传成功后任务处于
+`swpctl deploy --dry-run` 只在本机构建和校验，不上传。上传成功后任务处于
 `uploaded`；管理员必须在面板中核对服务 ID、版本、包哈希和备份策略，批准后才会
 执行。部署令牌按服务 ID 限定，默认有效 90 天，只能上传和查询本服务，不能批准、
 启停或卸载。令牌明文只在创建响应中出现一次，后续只能撤销。
 
-部署根目录推荐为 `D:\AtlasApps`，每个服务使用
+部署根目录推荐为 `D:\SuperWisdomApps`，每个服务使用
 `<deploy-root>\<id>`，其中固定包含 `app\`、`releases\`、`data\`、
-`config\`、`logs\`、`service\` 和 `backups\`。Atlas 默认保留最近 3 个程序
+`config\`、`logs\`、`service\` 和 `backups\`。SuperWisdom 默认保留最近 3 个程序
 版本、7 天待部署包；项目声明 `backup.mode: copy` 时默认保留最近 2 份数据备份。
 发布包和旧版本只会移入保留区，不会自动永久删除。
 
@@ -295,7 +295,7 @@ atlasctl deployment -server https://atlas.example.com `
 卸载或正在执行的部署时会被拒绝。
 
 自动部署会在生成的清单中声明 `management.logs.directory = "logs"`，并在固定
-WinSW 配置中注入 `ATLAS_LOG_DIR=<安装根>\logs`，环境变量不能覆盖。项目应把
+WinSW 配置中注入 `SWP_LOG_DIR=<安装根>\logs`，环境变量不能覆盖。项目应把
 UTF-8 文本日志写入该目录；日志中不得记录密码、令牌或其他秘密。面板只提供管理员
 只读查看，每次读取末尾最多 300 行和 512 KiB，不提供下载、删除、搜索或编码切换。
 
@@ -307,59 +307,59 @@ UTF-8 文本日志写入该目录；日志中不得记录密码、令牌或其�
 
 入口管理由启动参数 `-nginx-exe`、`-nginx-conf`、`-nginx-sites-dir`、`-nginx-cert`、
 `-nginx-key` 和 `-ingress-domain` 开启；`-ingress-domain` 指定入口域名（例如
-`atlas.example.com`），发布包的入口主机必须是该域名下的单层名称。nginx 主配置必须
-预先 include 站点目录。Atlas 只写该目录下属于自己的 `<id>.conf`，写入后执行
-`nginx -t` 和 reload，不修改主配置。DNS 记录和证书仍由管理员维护。发布包未声明 `ingress` 时，部署会移除该服务遗留的 Atlas
+`panel.example.com`），发布包的入口主机必须是该域名下的单层名称。nginx 主配置必须
+预先 include 站点目录。SuperWisdom 只写该目录下属于自己的 `<id>.conf`，写入后执行
+`nginx -t` 和 reload，不修改主配置。DNS 记录和证书仍由管理员维护。发布包未声明 `ingress` 时，部署会移除该服务遗留的 SuperWisdom
 站点；卸载服务时也会移除对应站点。
 
-v1 **不包含** GitHub/第三方项目自动部署、自动批准、Atlas 自更新和静态站点，
+v1 **不包含** GitHub/第三方项目自动部署、自动批准、SuperWisdom 自更新和静态站点，
 也不会自动修改 DNS 或证书。令牌管理、待部署审批、进度与版本历史都在登录后的
 面板中。
 
 ## Codex 部署技能
 
-仓库中的 [`skills/atlas-deploy`](skills/atlas-deploy) 是配套的 Codex 部署技能源。用户用
-中文说“把本项目部署到服务器”“部署到 Atlas/Altas”或“发布到服务台”
-时，技能会读取 Atlas 的线上契约、检查项目、生成或更新 `atlas.deploy.json`，并运行
-`atlasctl deploy -dry-run`。上传前必须再次询问；面板批准仍由管理员手动完成。
+仓库中的 [`skills/superwisdom-deploy`](skills/superwisdom-deploy) 是配套的 Codex 部署技能源。用户用
+中文说“把本项目部署到服务器”“部署到 SuperWisdom/SWP”或“发布到服务台”
+时，技能会读取 SuperWisdom 的线上契约、检查项目、生成或更新 `superwisdom.deploy.json`，并运行
+`swpctl deploy -dry-run`。上传前必须再次询问；面板批准仍由管理员手动完成。
 
 安装或更新本机技能：
 
 ```powershell
-$target = Join-Path $env:USERPROFILE '.codex\skills\atlas-deploy'
+$target = Join-Path $env:USERPROFILE '.codex\skills\superwisdom-deploy'
 New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item -Recurse -Force .\skills\atlas-deploy\* $target
+Copy-Item -Recurse -Force .\skills\superwisdom-deploy\* $target
 ```
 
 技能只引用线上 Schema 和模板，不保存部署令牌或管理员密码。部署令牌按项目 ID 放在
-`C:\Users\<user>\.atlas\<id>.token`，不得提交到项目仓库。
+`C:\Users\<user>\.superwisdom\<id>.token`，不得提交到项目仓库。
 
 ## 部署到目标服务器
 
 完整命令、目录权限、WinSW、nginx 和回滚步骤见
 [`deploy/README.md`](deploy/README.md)。直接可用的模板：
 
-- [`deploy/nginx/atlas.conf.example`](deploy/nginx/atlas.conf.example)
+- [`deploy/nginx/superwisdom.conf.example`](deploy/nginx/superwisdom.conf.example)
 - [`deploy/nginx/nginx.conf.current`](deploy/nginx/nginx.conf.current)
-- [`deploy/winsw/atlas-console.xml.example`](deploy/winsw/atlas-console.xml.example)
-- [`deploy/winsw/atlas-nginx-service.xml`](deploy/winsw/atlas-nginx-service.xml)
-- [`deploy/winsw/atlas-sample-app.xml`](deploy/winsw/atlas-sample-app.xml)
+- [`deploy/winsw/superwisdom-panel.xml.example`](deploy/winsw/superwisdom-panel.xml.example)
+- [`deploy/winsw/superwisdom-nginx-service.xml`](deploy/winsw/superwisdom-nginx-service.xml)
+- [`deploy/winsw/superwisdom-sample-app.xml`](deploy/winsw/superwisdom-sample-app.xml)
 - [`examples/services/sample-app.json`](examples/services/sample-app.json)
 
 部署前提：
 
-1. DNS 已将 `atlas.example.com` 和 `sample.atlas.example.com` 解析到
+1. DNS 已将 `panel.example.com` 和 `sample.panel.example.com` 解析到
    `192.0.2.10`；如果路由器不支持通配符，需要逐条添加。
-2. 服务器上的证书至少覆盖 `atlas.example.com` 和 `*.atlas.example.com` 两个名称。
-3. 服务器上的 nginx 由 `Atlas.Nginx` 单实例承载，`atlas.conf` 与
+2. 服务器上的证书至少覆盖 `panel.example.com` 和 `*.panel.example.com` 两个名称。
+3. 服务器上的 nginx 由 `SuperWisdom.Nginx` 单实例承载，`superwisdom.conf` 与
    `sample-app.conf` 均由主配置 include。
 
 ## 安全模型
 
 - 控制默认关闭；开启后必须同时有管理员密码和可写审计日志。
 - 会话保存在内存中，Cookie 为 `HttpOnly`、`SameSite=Strict`；写操作还要求
-  `X-Atlas-CSRF: 1`。
-- 清单拒绝未知字段。控制目标必须匹配 `Atlas.*`，只支持 `start`、`stop`、
+  `X-SuperWisdom-CSRF: 1`。
+- 清单拒绝未知字段。控制目标必须匹配 `SuperWisdom.*`，只支持 `start`、`stop`、
   `restart`。
 - 健康探测默认只允许 loopback，不跟随重定向，不读取系统代理。私网探测需要显式
   参数。
@@ -370,7 +370,7 @@ Copy-Item -Recurse -Force .\skills\atlas-deploy\* $target
 
 ## 已知限制
 
-- 会话是进程内内存状态，Atlas 重启后需要重新登录。
+- 会话是进程内内存状态，SuperWisdom 重启后需要重新登录。
 - 健康探测只判断 HTTP 状态码，不解析响应正文。
 - L3 只管理 Windows 服务；计划任务、普通控制台进程和容器不在管理范围内。
 - 面板只写 `-nginx-sites-dir` 下由自己生成的站点文件，并执行 `nginx -t` 和

@@ -38,8 +38,8 @@ func (windowsManager) Status(_ context.Context, serviceName string) Status {
 }
 
 func (windowsManager) Execute(ctx context.Context, serviceName string, action Action, timeout time.Duration) (Status, error) {
-	if !strings.HasPrefix(serviceName, "Atlas.") {
-		return Status{}, errors.New("refusing to control a service outside the Atlas.* namespace")
+	if !strings.HasPrefix(serviceName, "SuperWisdom.") {
+		return Status{}, errors.New("refusing to control a service outside the SuperWisdom.* namespace")
 	}
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -90,8 +90,8 @@ func (windowsManager) Execute(ctx context.Context, serviceName string, action Ac
 }
 
 func (windowsManager) Delete(_ context.Context, serviceName string) error {
-	if !strings.HasPrefix(serviceName, "Atlas.") {
-		return errors.New("refusing to delete a service outside the Atlas.* namespace")
+	if !strings.HasPrefix(serviceName, "SuperWisdom.") {
+		return errors.New("refusing to delete a service outside the SuperWisdom.* namespace")
 	}
 	connection, err := mgr.Connect()
 	if err != nil {
@@ -267,7 +267,7 @@ func friendlyWindowsError(err error) string {
 	case errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST):
 		return "Windows service not found"
 	case errors.Is(err, windows.ERROR_ACCESS_DENIED):
-		return "access denied; Atlas Console needs permission to query the service"
+		return "access denied; SuperWisdom panel needs permission to query the service"
 	default:
 		return err.Error()
 	}

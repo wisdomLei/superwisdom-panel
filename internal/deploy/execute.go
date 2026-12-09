@@ -21,17 +21,17 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/ingress"
-	"atlas.local/atlas-console/internal/manifest"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/ingress"
+	"github.com/wisdomLei/superwisdom-panel/internal/manifest"
 )
 
 const (
 	releaseRetainedDirectory = "_retained"
 	failedReleaseDirectory   = "_failed"
-	stagingRootDirectory     = ".atlas-staging"
-	retiredRootDirectory     = ".atlas-retired"
+	stagingRootDirectory     = ".superwisdom-staging"
+	retiredRootDirectory     = ".superwisdom-retired"
 )
 
 func (m *Manager) execute(ctx context.Context, id string) {
@@ -724,7 +724,7 @@ func buildWinSWConfig(record jobRecord, release Release) ([]byte, error) {
 		Description:      firstNonEmpty(release.Description, release.Name),
 		Executable:       executable,
 		WorkingDirectory: workingDirectory,
-		Environment:      winSWEnvironmentWithAtlasLogs(release.Service.Environment),
+		Environment:      winSWEnvironmentWithSuperWisdomLogs(release.Service.Environment),
 		Arguments:        release.Service.Arguments,
 		LogPath:          `%BASE%\..\logs`,
 		StopTimeout:      fmt.Sprintf("%d sec", maxInt(5, StartTimeoutSeconds(release))),
@@ -801,7 +801,7 @@ func sortedWinSWEnvironment(values map[string]string) []winSWEnvironment {
 	return environment
 }
 
-func winSWEnvironmentWithAtlasLogs(values map[string]string) []winSWEnvironment {
+func winSWEnvironmentWithSuperWisdomLogs(values map[string]string) []winSWEnvironment {
 	environment := make(map[string]string, len(values)+1)
 	for name, value := range values {
 		if strings.EqualFold(name, reservedLogEnvironment) {
@@ -921,9 +921,9 @@ func (m *Manager) applyIngress(ctx context.Context, id string, record jobRecord,
 		m.setExecutionStep(id, StepIngress, StepSucceeded,
 			fmt.Sprintf("https://%s 的入口配置无变化", release.Ingress.Host))
 	case change.Changed:
-		m.setExecutionStep(id, StepIngress, StepSkipped, "已移除旧的 Atlas 站点并重新加载 nginx")
+		m.setExecutionStep(id, StepIngress, StepSkipped, "已移除旧的 SuperWisdom 站点并重新加载 nginx")
 	default:
-		m.setExecutionStep(id, StepIngress, StepSkipped, "发布包未声明 ingress，没有需要移除的 Atlas 站点")
+		m.setExecutionStep(id, StepIngress, StepSkipped, "发布包未声明 ingress，没有需要移除的 SuperWisdom 站点")
 	}
 	return nil
 }
@@ -946,7 +946,7 @@ func (m *Manager) waitForHealth(ctx context.Context, target string) error {
 		checkCtx, cancel := context.WithTimeout(ctx, minDuration(3*time.Second, time.Until(deadline)))
 		request, err := http.NewRequestWithContext(checkCtx, http.MethodGet, target, nil)
 		if err == nil {
-			request.Header.Set("User-Agent", "Atlas-Console-Deployment/1")
+			request.Header.Set("User-Agent", "SuperWisdom-Panel-Deployment/1")
 			response, requestErr := m.httpClient.Do(request)
 			if requestErr == nil {
 				_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))

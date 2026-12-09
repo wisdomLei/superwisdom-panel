@@ -16,13 +16,13 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/contract"
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/auth"
-	"atlas.local/atlas-console/internal/control"
-	"atlas.local/atlas-console/internal/deploy"
-	"atlas.local/atlas-console/internal/management"
-	"atlas.local/atlas-console/internal/version"
+	"github.com/wisdomLei/superwisdom-panel/contract"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/auth"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/management"
+	"github.com/wisdomLei/superwisdom-panel/internal/version"
 )
 
 //go:embed web/*
@@ -599,7 +599,7 @@ func (s *Server) contractFile(writer http.ResponseWriter, request *http.Request)
 			return
 		}
 		writer.Header().Set("Content-Type", "application/zip")
-		writer.Header().Set("Content-Disposition", `attachment; filename="atlas-contract-v1.zip"`)
+		writer.Header().Set("Content-Disposition", `attachment; filename="superwisdom-contract-v1.zip"`)
 		writer.Header().Set("Cache-Control", "public, max-age=3600")
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write(data)
@@ -694,7 +694,7 @@ func (s *Server) secureCookie(request *http.Request) bool {
 }
 
 func requireCSRF(writer http.ResponseWriter, request *http.Request) bool {
-	if request.Header.Get("X-Atlas-CSRF") != "1" {
+	if request.Header.Get("X-SuperWisdom-CSRF") != "1" {
 		writeError(writer, http.StatusForbidden, "csrf_failed", "请求缺少安全标记")
 		return false
 	}
@@ -770,14 +770,14 @@ func isLoopbackAddress(address string) bool {
 
 func contractFileAllowed(name string) bool {
 	allowed := map[string]bool{
-		"README.md":                  true,
-		"atlas.deploy.schema.json":   true,
-		"atlas.deploy.template.json": true,
-		"openapi.json":               true,
-		"schema.json":                true,
-		"template.json":              true,
-		"version":                    true,
-		"winsw-template.xml":         true,
+		"README.md":                        true,
+		"superwisdom.deploy.schema.json":   true,
+		"superwisdom.deploy.template.json": true,
+		"openapi.json":                     true,
+		"schema.json":                      true,
+		"template.json":                    true,
+		"version":                          true,
+		"winsw-template.xml":               true,
 	}
 	return allowed[name]
 }

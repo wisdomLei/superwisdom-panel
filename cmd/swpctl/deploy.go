@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/deploy"
+	"github.com/wisdomLei/superwisdom-panel/internal/deploy"
 )
 
-const deployConfigName = "atlas.deploy.json"
+const deployConfigName = "superwisdom.deploy.json"
 
 type deploymentCLIConfig struct {
 	project   string
@@ -40,9 +40,9 @@ func commandPackage(args []string) error {
 	flags := flag.NewFlagSet("package", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	var cfg deploymentCLIConfig
-	flags.StringVar(&cfg.project, "project", ".", "project directory containing atlas.deploy.json")
+	flags.StringVar(&cfg.project, "project", ".", "project directory containing superwisdom.deploy.json")
 	flags.StringVar(&cfg.release, "release", deployConfigName, "deployment descriptor")
-	flags.StringVar(&cfg.out, "out", "", "output zip path; defaults to .atlas/<id>-<version>.zip")
+	flags.StringVar(&cfg.out, "out", "", "output zip path; defaults to .superwisdom/<id>-<version>.zip")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -69,12 +69,12 @@ func commandDeploy(args []string) error {
 	flags := flag.NewFlagSet("deploy", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	var cfg deploymentCLIConfig
-	flags.StringVar(&cfg.project, "project", ".", "project directory containing atlas.deploy.json")
+	flags.StringVar(&cfg.project, "project", ".", "project directory containing superwisdom.deploy.json")
 	flags.StringVar(&cfg.release, "release", deployConfigName, "deployment descriptor")
-	flags.StringVar(&cfg.out, "out", "", "package output path; defaults to .atlas/<id>-<version>.zip")
-	flags.StringVar(&cfg.server, "server", os.Getenv("ATLAS_DEPLOY_SERVER"), "Atlas HTTPS base URL")
-	flags.StringVar(&cfg.tokenFile, "token-file", envString("ATLAS_DEPLOY_TOKEN_FILE"), "file containing the deployment token")
-	flags.StringVar(&cfg.caFile, "ca", "", "optional PEM CA certificate for the Atlas HTTPS endpoint")
+	flags.StringVar(&cfg.out, "out", "", "package output path; defaults to .superwisdom/<id>-<version>.zip")
+	flags.StringVar(&cfg.server, "server", os.Getenv("SWP_DEPLOY_SERVER"), "SuperWisdom HTTPS base URL")
+	flags.StringVar(&cfg.tokenFile, "token-file", envString("SWP_DEPLOY_TOKEN_FILE"), "file containing the deployment token")
+	flags.StringVar(&cfg.caFile, "ca", "", "optional PEM CA certificate for the SuperWisdom HTTPS endpoint")
 	flags.BoolVar(&cfg.dryRun, "dry-run", false, "build and validate locally without uploading")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -99,7 +99,7 @@ func commandDeploy(args []string) error {
 		fmt.Println("Dry run complete; package was not uploaded.")
 		return nil
 	}
-	baseURL, err := validateAtlasURL(cfg.server)
+	baseURL, err := validateSuperWisdomURL(cfg.server)
 	if err != nil {
 		return err
 	}
@@ -115,7 +115,7 @@ func commandDeploy(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Uploaded deployment job %s\n  status: %s\n  approval: log in to Atlas Console and review the pending deployment\n",
+	fmt.Printf("Uploaded deployment job %s\n  status: %s\n  approval: log in to SuperWisdom panel and review the pending deployment\n",
 		job.ID, job.Status)
 	return nil
 }
@@ -126,9 +126,9 @@ func commandDeployment(args []string) error {
 	var cfg deploymentCLIConfig
 	serviceID := flags.String("service", "", "service ID bound to the deployment token (required)")
 	jobID := flags.String("job", "", "deployment job ID (required)")
-	flags.StringVar(&cfg.server, "server", os.Getenv("ATLAS_DEPLOY_SERVER"), "Atlas HTTPS base URL")
-	flags.StringVar(&cfg.tokenFile, "token-file", envString("ATLAS_DEPLOY_TOKEN_FILE"), "file containing the deployment token")
-	flags.StringVar(&cfg.caFile, "ca", "", "optional PEM CA certificate for the Atlas HTTPS endpoint")
+	flags.StringVar(&cfg.server, "server", os.Getenv("SWP_DEPLOY_SERVER"), "SuperWisdom HTTPS base URL")
+	flags.StringVar(&cfg.tokenFile, "token-file", envString("SWP_DEPLOY_TOKEN_FILE"), "file containing the deployment token")
+	flags.StringVar(&cfg.caFile, "ca", "", "optional PEM CA certificate for the SuperWisdom HTTPS endpoint")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func commandDeployment(args []string) error {
 	if *serviceID == "" || *jobID == "" {
 		return errors.New("-service and -job are required")
 	}
-	baseURL, err := validateAtlasURL(cfg.server)
+	baseURL, err := validateSuperWisdomURL(cfg.server)
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func commandDeployment(args []string) error {
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("X-Atlas-Service-ID", *serviceID)
+	request.Header.Set("X-SuperWisdom-Service-ID", *serviceID)
 	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("query deployment: %w", err)
@@ -210,7 +210,7 @@ func loadDeploymentConfig(project, releaseFile string) (deploy.Release, string, 
 }
 
 func defaultPackagePath(projectRoot string, release deploy.Release) string {
-	return filepath.Join(projectRoot, ".atlas", release.ID+"-"+release.Version+".zip")
+	return filepath.Join(projectRoot, ".superwisdom", release.ID+"-"+release.Version+".zip")
 }
 
 func printPackageInfo(info deploy.PackageInfo, path string) {
@@ -235,8 +235,8 @@ func uploadDeployment(
 	}
 	request.ContentLength = info.Size
 	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("X-Atlas-Service-ID", info.Release.ID)
-	request.Header.Set("X-Atlas-Package-SHA256", info.Hash)
+	request.Header.Set("X-SuperWisdom-Service-ID", info.Release.ID)
+	request.Header.Set("X-SuperWisdom-Package-SHA256", info.Hash)
 	request.Header.Set("Content-Type", "application/zip")
 	response, err := client.Do(request)
 	if err != nil {
@@ -261,9 +261,9 @@ func decodeRemoteError(response *http.Response) error {
 		if code == "" {
 			code = "remote_error"
 		}
-		return fmt.Errorf("Atlas rejected the request (%s): %s", code, payload.Error)
+		return fmt.Errorf("SuperWisdom rejected the request (%s): %s", code, payload.Error)
 	}
-	return fmt.Errorf("Atlas returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(data)))
+	return fmt.Errorf("SuperWisdom returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(data)))
 }
 
 func readDeploymentToken(path string) (string, error) {
@@ -278,10 +278,10 @@ func readDeploymentToken(path string) (string, error) {
 		}
 		value = strings.TrimSpace(string(data))
 	} else {
-		value = strings.TrimSpace(os.Getenv("ATLAS_DEPLOY_TOKEN"))
+		value = strings.TrimSpace(os.Getenv("SWP_DEPLOY_TOKEN"))
 	}
 	if value == "" {
-		return "", errors.New("deployment token is required; use -token-file or ATLAS_DEPLOY_TOKEN")
+		return "", errors.New("deployment token is required; use -token-file or SWP_DEPLOY_TOKEN")
 	}
 	if strings.ContainsAny(value, "\r\n\x00") {
 		return "", errors.New("deployment token contains invalid characters")
@@ -289,20 +289,20 @@ func readDeploymentToken(path string) (string, error) {
 	return value, nil
 }
 
-func validateAtlasURL(raw string) (string, error) {
+func validateSuperWisdomURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", errors.New("-server or ATLAS_DEPLOY_SERVER is required")
+		return "", errors.New("-server or SWP_DEPLOY_SERVER is required")
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" {
-		return "", errors.New("Atlas server URL is invalid")
+		return "", errors.New("SuperWisdom server URL is invalid")
 	}
 	if !strings.EqualFold(parsed.Scheme, "https") {
-		return "", errors.New("Atlas server URL must use HTTPS")
+		return "", errors.New("SuperWisdom server URL must use HTTPS")
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("Atlas server URL must not contain credentials, a query, or a fragment")
+		return "", errors.New("SuperWisdom server URL must not contain credentials, a query, or a fragment")
 	}
 	return strings.TrimRight(parsed.String(), "/"), nil
 }

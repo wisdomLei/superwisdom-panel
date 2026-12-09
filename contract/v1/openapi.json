@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Atlas Console API",
+    "title": "SuperWisdom panel API",
     "version": "1.10.0",
     "description": "Local service catalogue, Windows SCM control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, administrator-initiated permanent deletion API, and per-service maintenance cleanup for failed deployment records, log contents, and old backups."
   },
@@ -167,7 +167,7 @@
     },
     "/api/services/{id}/actions/{action}": {
       "post": {
-        "summary": "Start, stop or restart an Atlas Windows service",
+        "summary": "Start, stop or restart a SuperWisdom Windows service",
         "security": [
           {
             "sessionCookie": []
@@ -278,7 +278,7 @@
     "/api/services/{id}/logs": {
       "get": {
         "summary": "Read the tail of a declared service log file",
-        "description": "Requires an administrator session. The service must declare management.logs.directory. Atlas lists at most 200 regular text files to depth 3, defaults to the newest file, and returns at most the final 300 lines within the final 512 KiB. The response never contains the project's absolute directory.",
+        "description": "Requires an administrator session. The service must declare management.logs.directory. SuperWisdom lists at most 200 regular text files to depth 3, defaults to the newest file, and returns at most the final 300 lines within the final 512 KiB. The response never contains the project's absolute directory.",
         "security": [
           {
             "sessionCookie": []
@@ -292,7 +292,7 @@
             "name": "file",
             "in": "query",
             "required": false,
-            "description": "Relative path selected from the files list. If it was rotated away, Atlas falls back to the newest available file.",
+            "description": "Relative path selected from the files list. If it was rotated away, SuperWisdom falls back to the newest available file.",
             "schema": {
               "type": "string"
             }
@@ -506,7 +506,7 @@
     "/api/services/{id}/uninstall": {
       "post": {
         "summary": "Uninstall a managed Windows service",
-        "description": "Stops the Windows service, moves the project directory to the same-volume _atlas-retired directory, deletes the Windows service, and archives its manifest. Quarantined files are kept for seven days from uninstall completion and then permanently removed by the retention worker unless an administrator deletes them sooner. Requires control to be enabled and an authenticated administrator. The snapshot fields must match the current manifest and directory.",
+        "description": "Stops the Windows service, moves the project directory to the same-volume _superwisdom-retired directory, deletes the Windows service, and archives its manifest. Quarantined files are kept for seven days from uninstall completion and then permanently removed by the retention worker unless an administrator deletes them sooner. Requires control to be enabled and an authenticated administrator. The snapshot fields must match the current manifest and directory.",
         "security": [
           {
             "sessionCookie": []
@@ -768,7 +768,7 @@
         ],
         "parameters": [
           {
-            "name": "X-Atlas-Service-ID",
+            "name": "X-SuperWisdom-Service-ID",
             "in": "header",
             "required": true,
             "schema": {
@@ -777,7 +777,7 @@
             }
           },
           {
-            "name": "X-Atlas-Package-SHA256",
+            "name": "X-SuperWisdom-Package-SHA256",
             "in": "header",
             "required": true,
             "description": "Lowercase or uppercase SHA-256 of the raw request body.",
@@ -848,7 +848,7 @@
             "$ref": "#/components/parameters/DeploymentJobID"
           },
           {
-            "name": "X-Atlas-Service-ID",
+            "name": "X-SuperWisdom-Service-ID",
             "in": "header",
             "required": true,
             "schema": {
@@ -1240,7 +1240,7 @@
   "components": {
     "parameters": {
       "CSRF": {
-        "name": "X-Atlas-CSRF",
+        "name": "X-SuperWisdom-CSRF",
         "in": "header",
         "required": true,
         "schema": {
@@ -1333,13 +1333,13 @@
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "atlas_session",
+        "name": "superwisdom_session",
         "description": "In-memory HttpOnly, SameSite=Strict administrator session."
       },
       "deployToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Deployment token scoped to one service ID. Send it in the Authorization header and identify the service with X-Atlas-Service-ID."
+        "description": "Deployment token scoped to one service ID. Send it in the Authorization header and identify the service with X-SuperWisdom-Service-ID."
       }
     },
     "schemas": {
@@ -2511,7 +2511,7 @@
         ],
         "properties": {
           "contract": {
-            "const": "atlas-deploy/v1"
+            "const": "superwisdom-deploy/v1"
           },
           "id": {
             "type": "string"

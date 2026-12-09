@@ -10,7 +10,7 @@ http {
     sendfile      on;
     keepalive_timeout 65;
     client_max_body_size 0;
-    include       C:/nginx/conf/atlas.conf;
+    include       C:/nginx/conf/superwisdom.conf;
     include       C:/nginx/conf/sample-app.conf;
 
     map $http_upgrade $connection_upgrade {
@@ -20,32 +20,32 @@ http {
 
     server {
         listen 80;
-        server_name sample.atlas.example.com;
+        server_name sample.panel.example.com;
         return 308 https://$host$request_uri;
     }
 
     server {
         listen 80;
-        server_name atlas.example.com;
+        server_name panel.example.com;
 
-        location = /atlas-rootCA.cer {
+        location = /superwisdom-rootCA.cer {
             root C:/nginx/public;
             default_type application/x-x509-ca-cert;
-            add_header Content-Disposition 'attachment; filename="atlas-rootCA.cer"';
+            add_header Content-Disposition 'attachment; filename="superwisdom-rootCA.cer"';
             add_header Cache-Control 'no-store';
         }
 
         location / {
-            return 308 https://atlas.example.com$request_uri;
+            return 308 https://panel.example.com$request_uri;
         }
     }
 
     server {
         listen 443 ssl;
-        server_name sample.atlas.example.com;
+        server_name sample.panel.example.com;
 
-        ssl_certificate     C:/nginx/certs/wildcard.atlas.example.com.pem;
-        ssl_certificate_key C:/nginx/certs/wildcard.atlas.example.com-key.pem;
+        ssl_certificate     C:/nginx/certs/wildcard.panel.example.com.pem;
+        ssl_certificate_key C:/nginx/certs/wildcard.panel.example.com-key.pem;
         ssl_protocols       TLSv1.2 TLSv1.3;
         ssl_session_cache   shared:SSL:10m;
         ssl_session_timeout 1d;

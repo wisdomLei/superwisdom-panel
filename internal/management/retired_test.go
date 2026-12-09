@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"atlas.local/atlas-console/internal/control"
+	"github.com/wisdomLei/superwisdom-panel/internal/control"
 )
 
 func completedRetirement(t *testing.T, f *fixture) RetiredService {
@@ -20,7 +20,7 @@ func completedRetirement(t *testing.T, f *fixture) RetiredService {
 	result, err := f.manager.Uninstall(context.Background(), "sample-app", UninstallRequest{
 		ConfirmID: "sample-app",
 		Directory: f.project,
-		Target:    "Atlas.SampleApp",
+		Target:    "SuperWisdom.SampleApp",
 	}, "admin", "192.0.2.50")
 	if err != nil {
 		t.Fatalf("Uninstall() error = %v", err)
@@ -136,7 +136,7 @@ func TestRetiredListsOnlyCompletedRecords(t *testing.T) {
 		t.Fatalf("size = %#v", item.Size)
 	}
 
-	orphanDir := filepath.Join(f.root, "_atlas-retired", "orphan-20261120T000000Z")
+	orphanDir := filepath.Join(f.root, "_superwisdom-retired", "orphan-20261120T000000Z")
 	if err := os.MkdirAll(orphanDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -148,10 +148,10 @@ func TestRetiredListsOnlyCompletedRecords(t *testing.T) {
 	failed := newOperation(
 		"failed-service",
 		"Failed Service",
-		"Atlas.Failed",
+		"SuperWisdom.Failed",
 		filepath.Join(f.root, "failed-service"),
 		filepath.Join(f.servicesDir, "failed-service.json"),
-		filepath.Join(f.root, "_atlas-retired", "failed-service-20261120T000000Z"),
+		filepath.Join(f.root, "_superwisdom-retired", "failed-service-20261120T000000Z"),
 		filepath.Join(f.retiredDir, "failed-service-20261120T000000Z.json"),
 		false,
 		f.manager.now().UTC(),
@@ -334,7 +334,7 @@ func TestRetiredDeleteRejectsActiveConflicts(t *testing.T) {
 		{
 			name: "manifest reappears",
 			mutate: func(t *testing.T, f *fixture) {
-				writeManifest(t, f.servicesDir, "sample-app", f.project, true, "Atlas.SampleApp")
+				writeManifest(t, f.servicesDir, "sample-app", f.project, true, "SuperWisdom.SampleApp")
 			},
 			code: "retired_delete_unavailable",
 		},
@@ -354,7 +354,7 @@ func TestRetiredDeleteRejectsActiveConflicts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				record.Target = "Atlas.Nginx"
+				record.Target = "SuperWisdom.Nginx"
 				if err := f.manager.saveOperation(record); err != nil {
 					t.Fatal(err)
 				}
@@ -411,7 +411,7 @@ func TestRetiredDeleteRejectsUnsafePaths(t *testing.T) {
 		{
 			name: "cross volume quarantine",
 			mutate: func(record *operationRecord) {
-				record.QuarantinePath = `Z:\_atlas-retired\sample-app-20261120T000000Z`
+				record.QuarantinePath = `Z:\_superwisdom-retired\sample-app-20261120T000000Z`
 			},
 		},
 		{
@@ -555,7 +555,7 @@ func TestRecoverInterruptedRetiredDeleteRequiresManualRetry(t *testing.T) {
 		Target:             item.Target,
 		State:              RetiredDeleteRunning,
 		StartedAt:          f.manager.now(),
-		StagedPath:         filepath.Join(f.root, "_atlas-retired", "_atlas-delete", item.Key+"-interrupted"),
+		StagedPath:         filepath.Join(f.root, "_superwisdom-retired", "_superwisdom-delete", item.Key+"-interrupted"),
 		QuarantinePath:     item.QuarantinePath,
 		ArchivePath:        item.ArchivePath,
 		StatePath:          f.manager.operationPath(item.ID),
@@ -702,7 +702,7 @@ func TestRetentionSweepBlocksUnsafeRecords(t *testing.T) {
 		{
 			name: "manifest reappears",
 			mutate: func(t *testing.T, f *fixture) {
-				writeManifest(t, f.servicesDir, "sample-app", f.project, true, "Atlas.SampleApp")
+				writeManifest(t, f.servicesDir, "sample-app", f.project, true, "SuperWisdom.SampleApp")
 			},
 			reason: "服务清单重新出现",
 		},

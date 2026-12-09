@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"atlas.local/atlas-console/internal/audit"
-	"atlas.local/atlas-console/internal/registry"
+	"github.com/wisdomLei/superwisdom-panel/internal/audit"
+	"github.com/wisdomLei/superwisdom-panel/internal/registry"
 )
 
 const (
@@ -650,7 +650,7 @@ func (m *Manager) preflightRetiredDelete(
 	if problem != "" || !strings.EqualFold(filepath.Dir(quarantine), root) {
 		return retiredDeletePlan{}, newError(
 			"unsafe_retired_path",
-			"隔离目录不在该服务所在卷的 _atlas-retired 下",
+			"隔离目录不在该服务所在卷的 _superwisdom-retired 下",
 			nil,
 		)
 	}
@@ -673,7 +673,7 @@ func (m *Manager) preflightRetiredDelete(
 
 	archive, problem := cleanLocalPath(operation.ArchivePath, false)
 	if problem != "" || !strings.EqualFold(filepath.Dir(archive), m.retiredDir) {
-		return retiredDeletePlan{}, newError("unsafe_retired_path", "归档清单不在 Atlas 归档目录内", nil)
+		return retiredDeletePlan{}, newError("unsafe_retired_path", "归档清单不在 SuperWisdom 归档目录内", nil)
 	}
 	if !strings.EqualFold(filepath.Base(archive), key+".json") {
 		return retiredDeletePlan{}, newError("unsafe_retired_path", "归档清单名称与退役记录不匹配", nil)
@@ -723,7 +723,7 @@ func (m *Manager) preflightRetiredDelete(
 		}
 	}
 	plan := retiredDeletePlan{quarantineExists: quarantineExists}
-	stageRoot := filepath.Join(root, "_atlas-delete")
+	stageRoot := filepath.Join(root, "_superwisdom-delete")
 	stagePath := ""
 	if previous != nil && previous.StagedPath != "" {
 		candidate, candidateProblem := cleanLocalPath(previous.StagedPath, false)
