@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -269,7 +270,7 @@ func (m Manifest) Validate() error {
 				Message: "may only be used with control.type windows-service or service",
 			})
 		}
-		if err := validateManagementDirectory(m.Management.Directory); err != "" {
+		if err := validateManagementDirectoryFor(runtime.GOOS, m.Management.Directory); err != "" {
 			errs = append(errs, ValidationError{Field: "management.directory", Message: err})
 		}
 		if m.Management.Logs != nil {
@@ -444,25 +445,73 @@ func (m *Manifest) Resolve(goos string) {
 	m.Control.ServiceAvailable = m.Control.Service != ""
 }
 
-func validateManagementDirectory(raw string) string {
+// validateManagementDirectoryFor checks management.directory against the rules
+// of the target platform. It takes goos explicitly so both rule sets can be
+// tested on one development machine.
+func validateManagementDirectoryFor(goos, raw string) string {
+	if goos == "linux" {
+		return validatePOSIXManagementDirectory(raw)
+	}
+	return validateWindowsManagementDirectory(raw)
+}
+
+func validateWindowsManagementDirectory(raw string) string {
 	if raw == "" {
 		return "is required"
 	}
 	if strings.HasPrefix(raw, `\\`) || strings.HasPrefix(raw, `//`) {
 		return "must be an absolute local path, not a UNC or device path"
 	}
-	if !filepath.IsAbs(raw) {
+	if len(raw) < 3 || !isASCIILetter(raw[0]) || raw[1] != ':' || (raw[2] != '\\' && raw[2] != '/') {
 		return "must be an absolute local path"
 	}
-	volume := filepath.VolumeName(raw)
-	if volume == "" {
-		return "must include a local volume"
+	// Resolve . and .. the way filepath.Clean does on Windows, then reject a
+	// path that collapses to the volume root.
+	var segments []string
+	for _, segment := range strings.FieldsFunc(raw[2:], func(r rune) bool { return r == '\\' || r == '/' }) {
+		switch segment {
+		case "", ".":
+			continue
+		case "..":
+			if len(segments) > 0 {
+				segments = segments[:len(segments)-1]
+			}
+		default:
+			segments = append(segments, segment)
+		}
 	}
-	clean := filepath.Clean(raw)
-	if clean == volume || clean == volume+string(filepath.Separator) {
+	if len(segments) == 0 {
 		return "must not be a volume root"
 	}
 	return ""
+}
+
+func validatePOSIXManagementDirectory(raw string) string {
+	if raw == "" {
+		return "is required"
+	}
+	if !strings.HasPrefix(raw, "/") {
+		return "must be an absolute POSIX path"
+	}
+	if raw == "/" {
+		return "must not be the filesystem root"
+	}
+	if strings.HasPrefix(raw, "//") {
+		return "must not be a network or device path"
+	}
+	for _, segment := range strings.Split(raw, "/")[1:] {
+		switch segment {
+		case "":
+			return "must not contain empty path segments"
+		case ".", "..":
+			return "must not contain . or .. path segments"
+		}
+	}
+	return ""
+}
+
+func isASCIILetter(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 func validateLogsDirectory(raw string) string {

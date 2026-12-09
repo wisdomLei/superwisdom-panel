@@ -3,7 +3,7 @@
   "schemaVersion": 2,
   "id": "example-service",
   "name": "Example Service",
-  "description": "Replace this description with a short explanation of the service.",
+  "description": "Example service. Replace management.directory with an absolute path for the target platform (Windows drive path or POSIX path).",
   "homepage": "https://example-service.panel.example.com",
   "icon": "https://example-service.panel.example.com/favicon.svg",
   "tags": [

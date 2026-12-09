@@ -62,17 +62,25 @@ func (linuxManager) Available() bool {
 
 func (m linuxManager) Status(ctx context.Context, unit string) Status {
 	output, err := m.run(ctx, "systemctl", "--no-pager", "--quiet", "show", unit,
-		"--property=LoadState,ActiveState,SubState,MainPID")
+		"--property=LoadState,ActiveState,SubState,MainPID,Result")
 	if err != nil {
 		return Status{State: "unknown", Available: true, Error: err.Error()}
 	}
 	properties := parseSystemctlShow(string(output))
-	status := Status{State: "stopped", Available: true}
+	status := Status{
+		State:     "stopped",
+		Available: true,
+		SubState:  properties["SubState"],
+		Result:    properties["Result"],
+	}
 	if properties["LoadState"] == "not-found" {
 		status.Missing = true
 	}
-	if properties["ActiveState"] == "active" {
+	switch properties["ActiveState"] {
+	case "active":
 		status.State = "running"
+	case "failed":
+		status.Failed = true
 	}
 	if pid, parseErr := strconv.ParseUint(properties["MainPID"], 10, 32); parseErr == nil {
 		status.PID = uint32(pid)
@@ -144,6 +152,9 @@ func (m linuxManager) waitForState(ctx context.Context, unit, wanted string) (St
 	defer ticker.Stop()
 	for {
 		status := m.Status(ctx, unit)
+		if status.Failed {
+			return status, fmt.Errorf("unit %s entered failed state (%s)", unit, failureDetail(status))
+		}
 		if status.State == wanted {
 			return status, nil
 		}
@@ -153,6 +164,20 @@ func (m linuxManager) waitForState(ctx context.Context, unit, wanted string) (St
 		case <-ticker.C:
 		}
 	}
+}
+
+func failureDetail(status Status) string {
+	parts := make([]string, 0, 2)
+	if status.SubState != "" {
+		parts = append(parts, "sub="+status.SubState)
+	}
+	if status.Result != "" && status.Result != "success" {
+		parts = append(parts, "result="+status.Result)
+	}
+	if len(parts) == 0 {
+		return "failed"
+	}
+	return strings.Join(parts, ", ")
 }
 
 func systemctlVerb(action Action) (string, error) {

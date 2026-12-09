@@ -57,8 +57,19 @@ manifest-provided script.
 ### L4: managed directory and uninstall
 
 `management` keeps the v1 shape and remains valid only when `control.type` is
-`service` (v2) or `windows-service` (v1). It describes a Windows project
-directory for inspection and quarantine uninstall.
+`service` (v2) or `windows-service` (v1). It describes a project directory for
+inspection and quarantine uninstall.
+
+`management.directory` must be an absolute local path for the target platform:
+
+- Windows: a drive-qualified path such as `D:\\apps\\service`. UNC/device
+  paths, drive-relative paths, and volume roots are rejected.
+- Linux: an absolute POSIX path such as `/opt/service`. `/` itself, `//`
+  network-style paths, empty segments, and `.` or `..` segments are rejected.
+
+The same manifest may be published on both platforms only when the directory is
+valid on the platform where the panel runs; replace the example path
+accordingly.
 
 ### L5: approved local deployment
 

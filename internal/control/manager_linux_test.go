@@ -11,20 +11,24 @@ import (
 )
 
 type fakeSystemctl struct {
-	state string
-	calls []string
+	state       string
+	failOnStart bool
+	calls       []string
 }
 
 func (f *fakeSystemctl) run(_ context.Context, name string, args ...string) ([]byte, error) {
 	f.calls = append(f.calls, name+" "+strings.Join(args, " "))
 	for _, arg := range args {
 		switch arg {
-		case "start", "stop", "restart":
-			if arg == "stop" {
-				f.state = "stopped"
+		case "start", "restart":
+			if f.failOnStart {
+				f.state = "failed"
 			} else {
 				f.state = "running"
 			}
+			return nil, nil
+		case "stop":
+			f.state = "stopped"
 			return nil, nil
 		}
 	}
@@ -33,11 +37,13 @@ func (f *fakeSystemctl) run(_ context.Context, name string, args ...string) ([]b
 	}
 	switch f.state {
 	case "running":
-		return []byte("LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=4242\n"), nil
+		return []byte("LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=4242\nResult=success\n"), nil
+	case "failed":
+		return []byte("LoadState=loaded\nActiveState=failed\nSubState=failed\nMainPID=0\nResult=exit-code\n"), nil
 	case "missing":
-		return []byte("LoadState=not-found\nActiveState=inactive\nSubState=dead\nMainPID=0\n"), nil
+		return []byte("LoadState=not-found\nActiveState=inactive\nSubState=dead\nMainPID=0\nResult=success\n"), nil
 	default:
-		return []byte("LoadState=loaded\nActiveState=inactive\nSubState=dead\nMainPID=0\n"), nil
+		return []byte("LoadState=loaded\nActiveState=inactive\nSubState=dead\nMainPID=0\nResult=success\n"), nil
 	}
 }
 
@@ -109,6 +115,28 @@ func TestLinuxExecuteStartAndStop(t *testing.T) {
 	}
 	if status.State != "stopped" {
 		t.Fatalf("stop status = %#v", status)
+	}
+}
+
+func TestLinuxExecuteFailsFastOnFailedUnit(t *testing.T) {
+	manager, _ := newFakeManager("stopped")
+	fake := &fakeSystemctl{state: "stopped", failOnStart: true}
+	manager.run = fake.run
+
+	started := time.Now()
+	status, err := manager.Execute(context.Background(), "superwisdom-sample.service", ActionStart, 30*time.Second)
+	elapsed := time.Since(started)
+	if err == nil {
+		t.Fatal("Execute() error = nil for failed unit")
+	}
+	if !strings.Contains(err.Error(), "failed state") || !strings.Contains(err.Error(), "result=exit-code") {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if !status.Failed {
+		t.Fatalf("status = %#v", status)
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("Execute() waited %s instead of failing fast", elapsed)
 	}
 }
 

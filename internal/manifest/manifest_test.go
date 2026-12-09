@@ -590,6 +590,50 @@ func TestParseV1RejectsV2Fields(t *testing.T) {
 	}
 }
 
+func TestValidateManagementDirectoryForPlatform(t *testing.T) {
+	tests := []struct {
+		goos    string
+		raw     string
+		wantErr string
+	}{
+		{goos: "windows", raw: `D:\sample-app`},
+		{goos: "windows", raw: `C:/apps/sample-app`},
+		{goos: "windows", raw: `\\server\share\sample-app`, wantErr: "UNC"},
+		{goos: "windows", raw: `\\?\D:\sample-app`, wantErr: "UNC"},
+		{goos: "windows", raw: `D:\`, wantErr: "volume root"},
+		{goos: "windows", raw: `D:\a\..`, wantErr: "volume root"},
+		{goos: "windows", raw: `D:relative`, wantErr: "absolute"},
+		{goos: "windows", raw: `sample-app`, wantErr: "absolute"},
+		{goos: "windows", raw: "", wantErr: "required"},
+		{goos: "linux", raw: "/opt/sample-app"},
+		{goos: "linux", raw: "/var/lib/superwisdom/app"},
+		{goos: "linux", raw: "/", wantErr: "filesystem root"},
+		{goos: "linux", raw: "opt/sample-app", wantErr: "POSIX"},
+		{goos: "linux", raw: "sample-app", wantErr: "POSIX"},
+		{goos: "linux", raw: "//server/share", wantErr: "network"},
+		{goos: "linux", raw: "/opt//sample-app", wantErr: "empty"},
+		{goos: "linux", raw: "/opt/sample-app/", wantErr: "empty"},
+		{goos: "linux", raw: "/opt/../sample-app", wantErr: ".."},
+		{goos: "linux", raw: "/opt/./sample-app", wantErr: "."},
+		{goos: "linux", raw: "", wantErr: "required"},
+	}
+	for _, test := range tests {
+		t.Run(test.goos+"/"+test.raw, func(t *testing.T) {
+			err := validateManagementDirectoryFor(test.goos, test.raw)
+			if test.wantErr == "" {
+				if err != "" {
+					t.Fatalf("validateManagementDirectoryFor(%q, %q) = %q", test.goos, test.raw, err)
+				}
+				return
+			}
+			if !strings.Contains(err, test.wantErr) {
+				t.Fatalf("validateManagementDirectoryFor(%q, %q) = %q, want substring %q",
+					test.goos, test.raw, err, test.wantErr)
+			}
+		})
+	}
+}
+
 func manifestMap(t *testing.T) map[string]any {
 	t.Helper()
 	var payload map[string]any

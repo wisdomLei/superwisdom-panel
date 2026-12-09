@@ -222,8 +222,8 @@
       "properties": {
         "directory": {
           "type": "string",
-          "pattern": "^[A-Za-z]:[\\\\/].+",
-          "description": "Absolute local Windows path. The runtime additionally rejects UNC/device paths, volume roots, reparse points, and paths outside the configured managed roots before an uninstall."
+          "pattern": "^(?:[A-Za-z]:[\\\\/]|/).+",
+          "description": "Absolute local path for the platform the panel runs on: a Windows drive path such as D:\\\\apps\\\\service, or a POSIX path such as /opt/service. The runtime rejects UNC/device paths, volume or filesystem roots, and (on Linux) . or .. segments. It also requires the path to be below a configured managed root before an uninstall."
         },
         "logs": {
           "$ref": "#/$defs/logsPolicy"

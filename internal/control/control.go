@@ -32,6 +32,10 @@ type Status struct {
 	Available bool   `json:"available"`
 	Error     string `json:"error,omitempty"`
 	Missing   bool   `json:"-"`
+	// Failed is set when the service manager reports a failed unit.
+	Failed   bool   `json:"-"`
+	SubState string `json:"-"`
+	Result   string `json:"-"`
 }
 
 type Manager interface {
