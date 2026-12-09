@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://panel.example.com/contract/v2/schema.json",
+  "title": "SuperWisdom Service Manifest v2",
+  "description": "The v2 registration contract between an internal service and SuperWisdom panel. A single manifest may declare Windows service control, Linux systemd unit control, or both.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "homepage"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$",
+      "description": "Stable identifier. The published filename must be <id>.json."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "icon": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Prefer HTTPS. Plain HTTP is intended only for loopback development."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      }
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "health": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Must return HTTP 2xx. Targets loopback by default."
+    },
+    "control": {
+      "$ref": "#/$defs/control"
+    },
+    "management": {
+      "$ref": "#/$defs/management"
+    },
+    "runtime": {
+      "$ref": "#/$defs/runtime"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "management"
+        ]
+      },
+      "then": {
+        "required": [
+          "control"
+        ],
+        "properties": {
+          "control": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "service"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "none",
+            "service"
+          ],
+          "default": "none"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          }
+        },
+        "windows": {
+          "$ref": "#/$defs/controlWindows"
+        },
+        "linux": {
+          "$ref": "#/$defs/controlLinux"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actions": {
+                "maxItems": 0
+              },
+              "windows": false,
+              "linux": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "service"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "actions"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "windows"
+                ]
+              },
+              {
+                "required": [
+                  "linux"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "controlWindows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service"
+      ],
+      "properties": {
+        "service": {
+          "type": "string",
+          "pattern": "^SuperWisdom\\.[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        }
+      }
+    },
+    "controlLinux": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "pattern": "^superwisdom-[a-z0-9][a-z0-9._-]{0,63}\\.service$"
+        }
+      }
+    },
+    "management": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "directory"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "pattern": "^(?:[A-Za-z]:[\\\\/]|/).+",
+          "description": "Absolute local path for the platform the panel runs on: a Windows drive path such as D:\\\\apps\\\\service, or a POSIX path such as /opt/service. The runtime rejects UNC/device paths, volume or filesystem roots, and (on Linux) . or .. segments. It also requires the path to be below a configured managed root before an uninstall."
+        },
+        "logs": {
+          "$ref": "#/$defs/logsPolicy"
+        },
+        "uninstall": {
+          "$ref": "#/$defs/uninstallPolicy"
+        }
+      }
+    },
+    "logsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "directory"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string",
+          "pattern": "^(?!(?:\\.{1,2})(?:[\\\\/]|$))(?:(?!(?:\\.{1,2})(?:[\\\\/]|$))[^\\\\/:\\x00-\\x1F\\x7F]+[\\\\/])*(?!(?:\\.{1,2})(?:[\\\\/]|$))[^\\\\/:\\x00-\\x1F\\x7F]+$",
+          "description": "Read-only log directory relative to management.directory. Absolute paths, drive letters, UNC/device paths, dot segments, empty segments, and reparse points are rejected."
+        }
+      }
+    },
+    "uninstallPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "const": "quarantine",
+          "description": "Move project files to the same-volume _superwisdom-retired directory. Quarantined files are permanently removed after a fixed seven-day retention period, or sooner when an authenticated administrator confirms immediate deletion."
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "startTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      }
+    }
+  }
+}

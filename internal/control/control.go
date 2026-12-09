@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var ErrServiceNotFound = errors.New("Windows service not found")
+var ErrServiceNotFound = errors.New("service not found")
 
 type Action string
 
@@ -32,6 +32,10 @@ type Status struct {
 	Available bool   `json:"available"`
 	Error     string `json:"error,omitempty"`
 	Missing   bool   `json:"-"`
+	// Failed is set when the service manager reports a failed unit.
+	Failed   bool   `json:"-"`
+	SubState string `json:"-"`
+	Result   string `json:"-"`
 }
 
 type Manager interface {
@@ -41,6 +45,18 @@ type Manager interface {
 	Delete(ctx context.Context, serviceName string) error
 }
 
-func NewManager() Manager {
-	return newPlatformManager()
+// Options configures the platform service manager.
+type Options struct {
+	// Prefix restricts controllable service names. Empty means the platform
+	// default: "SuperWisdom." on Windows and "superwisdom-" on Linux.
+	Prefix string
+}
+
+// DefaultPrefix returns the default service name prefix for this platform.
+func DefaultPrefix() string {
+	return defaultPrefix()
+}
+
+func NewManager(options Options) Manager {
+	return newPlatformManager(options.Prefix)
 }

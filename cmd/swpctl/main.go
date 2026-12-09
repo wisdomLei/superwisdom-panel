@@ -61,7 +61,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, `SuperWisdom service manifest tool
 
 Usage:
-  swpctl init       Generate a v1 manifest for a project
+  swpctl init       Generate a v2 manifest for a project
   swpctl validate   Validate one manifest
   swpctl publish    Publish a validated manifest into services.d
   swpctl package    Package a project using superwisdom.deploy.json
@@ -84,7 +84,8 @@ func commandInit(args []string) error {
 	icon := flags.String("icon", "", "optional icon URL")
 	healthURL := flags.String("health", "", "optional health endpoint URL")
 	serviceName := flags.String("service", "", "optional SuperWisdom.* Windows service name for L3 control")
-	actionsRaw := flags.String("actions", "start,stop,restart", "comma-separated actions for a Windows service")
+	linuxUnit := flags.String("linux-unit", "", "optional superwisdom-*.service systemd unit for L3 control")
+	actionsRaw := flags.String("actions", "start,stop,restart", "comma-separated actions for service control")
 	port := flags.Int("port", 0, "optional application port")
 	startTimeout := flags.Int("start-timeout", 0, "optional service start timeout in seconds")
 	out := flags.String("out", "", "output path; defaults to <id>.json")
@@ -115,7 +116,7 @@ func commandInit(args []string) error {
 		}
 		serverBase = parsed.Scheme + "://" + parsed.Host
 		serverHost = parsed.Host
-		schemaURL = serverBase + "/contract/v1/schema.json"
+		schemaURL = serverBase + "/contract/v2/schema.json"
 	}
 	if strings.TrimSpace(*homepage) == "" && serverHost != "" {
 		*homepage = "https://" + *id + "." + serverHost
@@ -144,15 +145,20 @@ func commandInit(args []string) error {
 			StartTimeoutSeconds: *startTimeout,
 		},
 	}
-	if strings.TrimSpace(*serviceName) != "" {
+	if strings.TrimSpace(*serviceName) != "" || strings.TrimSpace(*linuxUnit) != "" {
 		actions, err := parseActions(*actionsRaw)
 		if err != nil {
 			return err
 		}
 		item.Control = manifest.Control{
-			Type:    "windows-service",
-			Target:  strings.TrimSpace(*serviceName),
+			Type:    "service",
 			Actions: actions,
+		}
+		if strings.TrimSpace(*serviceName) != "" {
+			item.Control.Windows = &manifest.ControlRef{Service: strings.TrimSpace(*serviceName)}
+		}
+		if strings.TrimSpace(*linuxUnit) != "" {
+			item.Control.Linux = &manifest.ControlRef{Unit: strings.TrimSpace(*linuxUnit)}
 		}
 	}
 	item.Normalize()
@@ -249,10 +255,10 @@ func commandDoctor(args []string) error {
 		if service.Manifest.Health != "" {
 			level = "L2"
 		}
-		if service.Manifest.Control.Type == "windows-service" {
+		if service.Manifest.Control.IsService() {
 			level = "L3"
 		}
-		fmt.Printf("OK   %-4s %-24s %-18s %s\n", level, service.Manifest.ID, targetOrDash(service.Manifest.Control.Target), service.File)
+		fmt.Printf("OK   %-4s %-24s %-38s %s\n", level, service.Manifest.ID, targetOrDash(service.Manifest.Control.Service), service.File)
 	}
 	for _, issue := range snapshot.Errors {
 		if issue.File == "" {

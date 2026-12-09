@@ -638,13 +638,13 @@ func (m *Manager) inspectCurrentService(release Release) (
 		}
 		return true, "", "", "", "", nil
 	}
-	if m.isProtected(current.Control.Target) {
+	if m.isProtected(current.Control.Service) {
 		return false, "", "", "", "", deployError("protected", "现有服务受保护，不能通过部署流程更新", nil)
 	}
-	if current.Control.Type != "windows-service" || current.Management == nil {
+	if !current.Control.IsService() || current.Management == nil {
 		return false, "", "", "", "", deployError("manifest_conflict", "现有清单没有声明 Windows 服务和项目目录", nil)
 	}
-	if !strings.EqualFold(current.Control.Target, release.Service.Name) {
+	if !strings.EqualFold(current.Control.Service, release.Service.Name) {
 		return false, "", "", "", "", deployError("service_mismatch", "发布包声明的 Windows 服务与现有清单不一致", nil)
 	}
 	installRoot := filepath.Join(m.deployRoot, release.ID)
@@ -655,11 +655,11 @@ func (m *Manager) inspectCurrentService(release Release) (
 			nil,
 		)
 	}
-	status := m.control.Status(context.Background(), current.Control.Target)
+	status := m.control.Status(context.Background(), current.Control.Service)
 	if !status.Available || status.Missing {
 		return false, "", "", "", "", deployError("service_unavailable", "现有 Windows 服务不存在或无法查询", nil)
 	}
-	return false, current.Version, current.Control.Target, current.Management.Directory, current.Health, nil
+	return false, current.Version, current.Control.Service, current.Management.Directory, current.Health, nil
 }
 
 func (m *Manager) isProtected(serviceName string) bool {

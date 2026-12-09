@@ -82,7 +82,7 @@ func (m *Manager) Uninstall(
 		item,
 		inspection,
 		m.matchManagedRoot(inspection.Clean),
-		m.isProtected(item.Control.Target),
+		m.isProtected(item.Control.Service),
 		record,
 	)
 	if !availability {
@@ -99,19 +99,19 @@ func (m *Manager) Uninstall(
 			)
 		}
 		code := "uninstall_unavailable"
-		if m.isProtected(item.Control.Target) {
+		if m.isProtected(item.Control.Service) {
 			code = "protected"
 		}
 		return Result{}, m.operationError(record, code, reason, nil)
 	}
 
-	status := m.control.Status(ctx, item.Control.Target)
+	status := m.control.Status(ctx, item.Control.Service)
 	now := m.now().UTC()
 	if record == nil {
 		record = newOperation(
 			item.ID,
 			item.Name,
-			item.Control.Target,
+			item.Control.Service,
 			inspection.Clean,
 			manifestPath,
 			filepath.Join(inspection.QuarantineRoot, item.ID+"-"+now.Format("20060102T150405.000000000Z")),
@@ -149,7 +149,7 @@ func validateUninstallSnapshot(item manifest.Manifest, inspection directoryInspe
 	if !strings.EqualFold(strings.TrimSpace(request.Directory), inspection.Clean) {
 		return "页面中的项目目录已发生变化，请刷新后重试"
 	}
-	if !strings.EqualFold(strings.TrimSpace(request.Target), item.Control.Target) {
+	if !strings.EqualFold(strings.TrimSpace(request.Target), item.Control.Service) {
 		return "页面中的 Windows 服务已发生变化，请刷新后重试"
 	}
 	return ""
@@ -165,7 +165,7 @@ func validateOperationSnapshot(
 		return ""
 	}
 	if !strings.EqualFold(record.ID, item.ID) ||
-		!strings.EqualFold(record.Target, item.Control.Target) ||
+		!strings.EqualFold(record.Target, item.Control.Service) ||
 		!strings.EqualFold(record.Directory, inspection.Clean) ||
 		!strings.EqualFold(record.ManifestPath, manifestPath) {
 		return "清单在卸载过程中发生变化，请人工检查现有操作记录"

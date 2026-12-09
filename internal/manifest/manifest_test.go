@@ -374,6 +374,266 @@ func TestValidateHealthTarget(t *testing.T) {
 	}
 }
 
+const validManifestV2 = `{
+  "$schema": "https://panel.example.com/contract/v2/schema.json",
+  "schemaVersion": 2,
+  "id": "sample-app",
+  "name": "Sample App",
+  "homepage": "https://sample.panel.example.com",
+  "control": {
+    "type": "service",
+    "actions": ["start", "stop", "restart"],
+    "windows": { "service": "SuperWisdom.SampleApp" },
+    "linux": { "unit": "superwisdom-sample-app.service" }
+  }
+}`
+
+func TestParseV2DualPlatformControl(t *testing.T) {
+	item, err := Parse([]byte(validManifestV2))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if item.Control.Type != "service" || !item.Control.IsService() {
+		t.Fatalf("Control = %#v", item.Control)
+	}
+	if item.Control.Windows == nil || item.Control.Windows.Service != "SuperWisdom.SampleApp" {
+		t.Fatalf("Windows = %#v", item.Control.Windows)
+	}
+	if item.Control.Linux == nil || item.Control.Linux.Unit != "superwisdom-sample-app.service" {
+		t.Fatalf("Linux = %#v", item.Control.Linux)
+	}
+}
+
+func TestResolveUsesRunningPlatform(t *testing.T) {
+	item, err := Parse([]byte(validManifestV2))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	item.Resolve("windows")
+	if !item.Control.ServiceAvailable || item.Control.Service != "SuperWisdom.SampleApp" {
+		t.Fatalf("windows resolve = %#v", item.Control)
+	}
+	item.Resolve("linux")
+	if !item.Control.ServiceAvailable || item.Control.Service != "superwisdom-sample-app.service" {
+		t.Fatalf("linux resolve = %#v", item.Control)
+	}
+	item.Resolve("darwin")
+	if item.Control.ServiceAvailable || item.Control.Service != "" {
+		t.Fatalf("darwin resolve = %#v", item.Control)
+	}
+}
+
+func TestResolveV1ManifestHasNoLinuxTarget(t *testing.T) {
+	item, err := Parse([]byte(validManifest))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	item.Resolve("linux")
+	if item.Control.ServiceAvailable || item.Control.Service != "" {
+		t.Fatalf("v1 on linux resolve = %#v", item.Control)
+	}
+	item.Resolve("windows")
+	if !item.Control.ServiceAvailable || item.Control.Service != "SuperWisdom.SampleApp" {
+		t.Fatalf("v1 on windows resolve = %#v", item.Control)
+	}
+}
+
+func TestParseV2SinglePlatformControl(t *testing.T) {
+	for _, platform := range []string{"windows", "linux"} {
+		t.Run(platform, func(t *testing.T) {
+			var payload map[string]any
+			if err := json.Unmarshal([]byte(validManifestV2), &payload); err != nil {
+				t.Fatal(err)
+			}
+			control := payload["control"].(map[string]any)
+			if platform == "windows" {
+				delete(control, "linux")
+			} else {
+				delete(control, "windows")
+			}
+			item, err := Parse(marshalMap(t, payload))
+			if err != nil {
+				t.Fatalf("Parse() error = %v", err)
+			}
+			item.Resolve(platform)
+			if !item.Control.ServiceAvailable {
+				t.Fatalf("%s resolve not available: %#v", platform, item.Control)
+			}
+			other := "linux"
+			if platform == "linux" {
+				other = "windows"
+			}
+			item.Resolve(other)
+			if item.Control.ServiceAvailable {
+				t.Fatalf("%s manifest resolved on %s: %#v", platform, other, item.Control)
+			}
+		})
+	}
+}
+
+func TestParseV2ValidationErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		control map[string]any
+		wantErr string
+	}{
+		{
+			name: "missing platform target",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"start"},
+			},
+			wantErr: "control",
+		},
+		{
+			name: "empty actions",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{},
+				"linux":   map[string]any{"unit": "superwisdom-sample.service"},
+			},
+			wantErr: "control.actions",
+		},
+		{
+			name: "unsupported action",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"explode"},
+				"linux":   map[string]any{"unit": "superwisdom-sample.service"},
+			},
+			wantErr: "control.actions[0]",
+		},
+		{
+			name: "invalid linux unit",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"start"},
+				"linux":   map[string]any{"unit": "Sample.service"},
+			},
+			wantErr: "control.linux.unit",
+		},
+		{
+			name: "invalid windows service",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"start"},
+				"windows": map[string]any{"service": "SampleApp"},
+			},
+			wantErr: "control.windows.service",
+		},
+		{
+			name: "windows unit field",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"start"},
+				"windows": map[string]any{"unit": "superwisdom-sample.service"},
+			},
+			wantErr: "control.windows.unit",
+		},
+		{
+			name: "linux service field",
+			control: map[string]any{
+				"type":    "service",
+				"actions": []any{"start"},
+				"linux":   map[string]any{"service": "SuperWisdom.Sample"},
+			},
+			wantErr: "control.linux.service",
+		},
+		{
+			name: "v1 type in v2",
+			control: map[string]any{
+				"type":    "windows-service",
+				"actions": []any{"start"},
+			},
+			wantErr: "control.type",
+		},
+		{
+			name: "target in v2",
+			control: map[string]any{
+				"type":    "service",
+				"target":  "SuperWisdom.SampleApp",
+				"actions": []any{"start"},
+				"windows": map[string]any{"service": "SuperWisdom.SampleApp"},
+			},
+			wantErr: "control.target",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var payload map[string]any
+			if err := json.Unmarshal([]byte(validManifestV2), &payload); err != nil {
+				t.Fatal(err)
+			}
+			payload["control"] = test.control
+			_, err := Parse(marshalMap(t, payload))
+			if err == nil {
+				t.Fatal("Parse() error = nil")
+			}
+			if !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("Parse() error = %q, want substring %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseV1RejectsV2Fields(t *testing.T) {
+	payload := manifestMap(t)
+	payload["control"] = map[string]any{
+		"type":    "windows-service",
+		"target":  "SuperWisdom.SampleApp",
+		"actions": []any{"start"},
+		"linux":   map[string]any{"unit": "superwisdom-sample.service"},
+	}
+	if _, err := Parse(marshalMap(t, payload)); err == nil || !strings.Contains(err.Error(), "control.linux") {
+		t.Fatalf("Parse() error = %v", err)
+	}
+}
+
+func TestValidateManagementDirectoryForPlatform(t *testing.T) {
+	tests := []struct {
+		goos    string
+		raw     string
+		wantErr string
+	}{
+		{goos: "windows", raw: `D:\sample-app`},
+		{goos: "windows", raw: `C:/apps/sample-app`},
+		{goos: "windows", raw: `\\server\share\sample-app`, wantErr: "UNC"},
+		{goos: "windows", raw: `\\?\D:\sample-app`, wantErr: "UNC"},
+		{goos: "windows", raw: `D:\`, wantErr: "volume root"},
+		{goos: "windows", raw: `D:\a\..`, wantErr: "volume root"},
+		{goos: "windows", raw: `D:relative`, wantErr: "absolute"},
+		{goos: "windows", raw: `sample-app`, wantErr: "absolute"},
+		{goos: "windows", raw: "", wantErr: "required"},
+		{goos: "linux", raw: "/opt/sample-app"},
+		{goos: "linux", raw: "/var/lib/superwisdom/app"},
+		{goos: "linux", raw: "/", wantErr: "filesystem root"},
+		{goos: "linux", raw: "opt/sample-app", wantErr: "POSIX"},
+		{goos: "linux", raw: "sample-app", wantErr: "POSIX"},
+		{goos: "linux", raw: "//server/share", wantErr: "network"},
+		{goos: "linux", raw: "/opt//sample-app", wantErr: "empty"},
+		{goos: "linux", raw: "/opt/sample-app/", wantErr: "empty"},
+		{goos: "linux", raw: "/opt/../sample-app", wantErr: ".."},
+		{goos: "linux", raw: "/opt/./sample-app", wantErr: "."},
+		{goos: "linux", raw: "", wantErr: "required"},
+	}
+	for _, test := range tests {
+		t.Run(test.goos+"/"+test.raw, func(t *testing.T) {
+			err := validateManagementDirectoryFor(test.goos, test.raw)
+			if test.wantErr == "" {
+				if err != "" {
+					t.Fatalf("validateManagementDirectoryFor(%q, %q) = %q", test.goos, test.raw, err)
+				}
+				return
+			}
+			if !strings.Contains(err, test.wantErr) {
+				t.Fatalf("validateManagementDirectoryFor(%q, %q) = %q, want substring %q",
+					test.goos, test.raw, err, test.wantErr)
+			}
+		})
+	}
+}
+
 func manifestMap(t *testing.T) map[string]any {
 	t.Helper()
 	var payload map[string]any

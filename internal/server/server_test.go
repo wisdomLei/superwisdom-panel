@@ -1019,6 +1019,41 @@ func TestContractZip(t *testing.T) {
 	}
 }
 
+func TestContractV2Routes(t *testing.T) {
+	app := newTestApp(t, true)
+
+	zipRecorder := perform(app.server, httptest.NewRequest(http.MethodGet, "/contract/v2/template.zip", nil))
+	if zipRecorder.Code != http.StatusOK {
+		t.Fatalf("zip status = %d, body = %s", zipRecorder.Code, zipRecorder.Body.String())
+	}
+	if got := zipRecorder.Header().Get("Content-Disposition"); !strings.Contains(got, "superwisdom-contract-v2.zip") {
+		t.Fatalf("Content-Disposition = %q", got)
+	}
+
+	schemaRecorder := perform(app.server, httptest.NewRequest(http.MethodGet, "/contract/v2/schema.json", nil))
+	if schemaRecorder.Code != http.StatusOK {
+		t.Fatalf("schema status = %d", schemaRecorder.Code)
+	}
+	if !strings.Contains(schemaRecorder.Body.String(), `"const": 2`) {
+		t.Fatalf("v2 schema body = %s", schemaRecorder.Body.String())
+	}
+
+	versionRecorder := perform(app.server, httptest.NewRequest(http.MethodGet, "/contract/v2/version", nil))
+	if versionRecorder.Code != http.StatusOK || strings.TrimSpace(versionRecorder.Body.String()) != "2.0.0" {
+		t.Fatalf("version status = %d, body = %q", versionRecorder.Code, versionRecorder.Body.String())
+	}
+
+	missing := perform(app.server, httptest.NewRequest(http.MethodGet, "/contract/v2/winsw-template.xml", nil))
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("winsw v2 status = %d", missing.Code)
+	}
+
+	page := perform(app.server, httptest.NewRequest(http.MethodGet, "/contract/v2", nil))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "/contract/v2/template.zip") {
+		t.Fatalf("contract page status = %d", page.Code)
+	}
+}
+
 func login(t *testing.T, app *testApp) *http.Cookie {
 	t.Helper()
 	recorder := perform(app.server, loginRequestFor("/api/login", "admin", "secret"))

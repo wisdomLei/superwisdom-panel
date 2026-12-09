@@ -93,7 +93,7 @@ func NewCatalog(options CatalogOptions) *Catalog {
 		options.Checker = health.New(3*time.Second, false)
 	}
 	if options.Manager == nil {
-		options.Manager = control.NewManager()
+		options.Manager = control.NewManager(control.Options{})
 	}
 	return &Catalog{
 		servicesDir:    options.ServicesDir,
@@ -214,16 +214,16 @@ func buildServiceView(item manifest.Manifest, file string, result health.Result,
 		},
 		Control: ControlView{
 			Type:    item.Control.Type,
-			Managed: item.Control.Type == "windows-service",
+			Managed: item.Control.ServiceAvailable,
 			Actions: append([]string(nil), item.Control.Actions...),
-			Enabled: controlEnabled && item.Control.Type == "windows-service",
+			Enabled: controlEnabled && item.Control.ServiceAvailable,
 		},
 		Health: result,
 		File:   file,
 	}
 	if view.Control.Managed {
-		view.Control.Target = item.Control.Target
-		status := manager.Status(ctx, item.Control.Target)
+		view.Control.Target = item.Control.Service
+		status := manager.Status(ctx, item.Control.Service)
 		view.Control.State = status.State
 		view.Control.PID = status.PID
 		view.Control.Error = status.Error

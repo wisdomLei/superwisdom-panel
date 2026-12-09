@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -39,6 +38,7 @@ type options struct {
 	sessionTTL        time.Duration
 	managedRoots      string
 	protectedServices string
+	servicePrefix     string
 	uninstallStateDir string
 	retiredDir        string
 	retiredDeleteDir  string
@@ -68,16 +68,17 @@ func run() error {
 	var cfg options
 	flag.StringVar(&cfg.listen, "listen", "127.0.0.1:32684", "HTTP listen address; keep loopback behind nginx")
 	flag.StringVar(&cfg.servicesDir, "services-dir", defaultServicesDir(), "directory containing <id>.json manifests")
-	flag.BoolVar(&cfg.controlEnabled, "control", false, "enable authenticated Windows service actions")
+	flag.BoolVar(&cfg.controlEnabled, "control", false, "enable authenticated service actions")
 	flag.StringVar(&cfg.adminUser, "admin-user", envOrDefault("SWP_ADMIN_USER", "admin"), "admin username")
 	flag.StringVar(&cfg.adminPasswordFile, "admin-password-file", "", "file containing the admin password (prefer this over environment variables)")
 	flag.StringVar(&cfg.auditPath, "audit", os.Getenv("SWP_AUDIT_LOG"), "append-only JSONL audit log; required when -control=true")
 	flag.DurationVar(&cfg.healthTimeout, "health-timeout", 3*time.Second, "timeout for each health check")
 	flag.BoolVar(&cfg.allowRemoteHealth, "allow-remote-health", false, "allow health checks to private-network addresses")
-	flag.DurationVar(&cfg.actionTimeout, "action-timeout", 45*time.Second, "maximum time to wait for a Windows service action")
+	flag.DurationVar(&cfg.actionTimeout, "action-timeout", 45*time.Second, "maximum time to wait for a service action")
 	flag.DurationVar(&cfg.sessionTTL, "session-ttl", 8*time.Hour, "admin session lifetime")
-	flag.StringVar(&cfg.managedRoots, "managed-roots", envOrDefault("SWP_MANAGED_ROOTS", ""), "semicolon-separated local roots allowed for quarantine uninstall")
-	flag.StringVar(&cfg.protectedServices, "protected-services", envOrDefault("SWP_PROTECTED_SERVICES", "SuperWisdom.Panel,SuperWisdom.Nginx"), "comma-separated Windows services that can never be uninstalled")
+	flag.StringVar(&cfg.managedRoots, "managed-roots", envOrDefault("SWP_MANAGED_ROOTS", ""), "local roots allowed for quarantine uninstall, separated by the platform list separator")
+	flag.StringVar(&cfg.protectedServices, "protected-services", envOrDefault("SWP_PROTECTED_SERVICES", defaultProtectedServices()), "comma-separated services that can never be uninstalled")
+	flag.StringVar(&cfg.servicePrefix, "service-prefix", envOrDefault("SWP_SERVICE_PREFIX", defaultServicePrefix()), "required prefix for controllable service names")
 	flag.StringVar(&cfg.uninstallStateDir, "uninstall-state-dir", defaultUninstallStateDir(), "directory for persistent uninstall operation state")
 	flag.StringVar(&cfg.retiredDir, "retired-dir", defaultRetiredDir(), "directory for archived manifests of uninstalled services")
 	flag.StringVar(&cfg.retiredDeleteDir, "retired-delete-state-dir", defaultRetiredDeleteStateDir(), "directory for permanent deletion jobs of retired services")
@@ -141,7 +142,7 @@ func run() error {
 	}
 	defer auditLogger.Close()
 
-	manager := control.NewManager()
+	manager := control.NewManager(control.Options{Prefix: cfg.servicePrefix})
 	var ingressService ingress.Service
 	if ingressConfigured(cfg) {
 		if !cfg.controlEnabled {
@@ -170,7 +171,7 @@ func run() error {
 	if cfg.controlEnabled {
 		managementManager, err = management.New(management.Options{
 			ServicesDir:       cfg.servicesDir,
-			ManagedRoots:      splitList(cfg.managedRoots, ";"),
+			ManagedRoots:      splitList(cfg.managedRoots, string(filepath.ListSeparator)),
 			ProtectedServices: splitList(cfg.protectedServices, ","),
 			StateDir:          cfg.uninstallStateDir,
 			RetiredDir:        cfg.retiredDir,
@@ -204,7 +205,7 @@ func run() error {
 		manager, err := deploy.New(deploy.Options{
 			ServicesDir:       cfg.servicesDir,
 			DeployRoot:        cfg.deployRoot,
-			ManagedRoots:      splitList(cfg.managedRoots, ";"),
+			ManagedRoots:      splitList(cfg.managedRoots, string(filepath.ListSeparator)),
 			ProtectedServices: splitList(cfg.protectedServices, ","),
 			WinSWExe:          cfg.winswExe,
 			StateDir:          cfg.deployStateDir,
@@ -253,7 +254,7 @@ func run() error {
 		"listen", cfg.listen,
 		"services_dir", cfg.servicesDir,
 		"control_enabled", cfg.controlEnabled,
-		"windows_scm_available", manager.Available(),
+		"service_control_available", manager.Available(),
 		"audit_enabled", auditLogger.Enabled(),
 		"management_enabled", managementService != nil,
 		"deployment_enabled", deploymentManager != nil,
@@ -261,7 +262,7 @@ func run() error {
 		"ingress_domain", cfg.ingressDomain,
 		"nginx_sites_dir", cfg.nginxSitesDir,
 		"deploy_root", cfg.deployRoot,
-		"managed_roots", strings.Join(splitList(cfg.managedRoots, ";"), ";"),
+		"managed_roots", strings.Join(splitList(cfg.managedRoots, string(filepath.ListSeparator)), string(filepath.ListSeparator)),
 		"uninstall_state_dir", cfg.uninstallStateDir,
 		"retired_dir", cfg.retiredDir,
 		"retired_delete_state_dir", cfg.retiredDeleteDir,
@@ -317,31 +318,6 @@ func loadPassword(path string) (string, error) {
 	return os.Getenv("SWP_ADMIN_PASSWORD"), nil
 }
 
-func defaultServicesDir() string {
-	if value := strings.TrimSpace(os.Getenv("SWP_SERVICES_DIR")); value != "" {
-		return value
-	}
-	if runtime.GOOS == "windows" {
-		programData := strings.TrimSpace(os.Getenv("ProgramData"))
-		if programData == "" {
-			programData = `C:\ProgramData`
-		}
-		return filepath.Join(programData, "SuperWisdom", "services.d")
-	}
-	return filepath.Join(".", "data", "services.d")
-}
-
-func defaultAuditPath() string {
-	if runtime.GOOS != "windows" {
-		return filepath.Join(".", "data", "audit", "actions.jsonl")
-	}
-	programData := strings.TrimSpace(os.Getenv("ProgramData"))
-	if programData == "" {
-		programData = `C:\ProgramData`
-	}
-	return filepath.Join(programData, "SuperWisdom", "audit", "actions.jsonl")
-}
-
 func defaultUninstallStateDir() string {
 	return filepath.Join(defaultSuperWisdomDataDir(), "state", "uninstall.d")
 }
@@ -356,17 +332,6 @@ func defaultRetiredDeleteStateDir() string {
 
 func defaultDeployStateDir() string {
 	return filepath.Join(defaultSuperWisdomDataDir(), "state", "deploy.d")
-}
-
-func defaultSuperWisdomDataDir() string {
-	if runtime.GOOS != "windows" {
-		return filepath.Join(".", "data")
-	}
-	programData := strings.TrimSpace(os.Getenv("ProgramData"))
-	if programData == "" {
-		programData = `C:\ProgramData`
-	}
-	return filepath.Join(programData, "SuperWisdom")
 }
 
 func ingressConfigured(cfg options) bool {

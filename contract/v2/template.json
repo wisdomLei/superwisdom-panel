@@ -1,0 +1,39 @@
+{
+  "$schema": "https://panel.example.com/contract/v2/schema.json",
+  "schemaVersion": 2,
+  "id": "example-service",
+  "name": "Example Service",
+  "description": "Example service. Replace management.directory with an absolute path for the target platform (Windows drive path or POSIX path).",
+  "homepage": "https://example-service.panel.example.com",
+  "icon": "https://example-service.panel.example.com/favicon.svg",
+  "tags": [
+    "example",
+    "internal"
+  ],
+  "version": "1.0.0",
+  "health": "http://127.0.0.1:32683/healthz",
+  "control": {
+    "type": "service",
+    "actions": [
+      "start",
+      "stop",
+      "restart"
+    ],
+    "windows": {
+      "service": "SuperWisdom.ExampleService"
+    },
+    "linux": {
+      "unit": "superwisdom-example-service.service"
+    }
+  },
+  "management": {
+    "directory": "D:\\SuperWisdomApps\\example-service",
+    "logs": {
+      "directory": "logs"
+    }
+  },
+  "runtime": {
+    "port": 32683,
+    "startTimeoutSeconds": 30
+  }
+}

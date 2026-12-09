@@ -1,0 +1,2745 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SuperWisdom panel API",
+    "version": "2.0.0",
+    "description": "Local service catalogue, Windows SCM control, bounded read-only service logs, nginx ingress site management for deployments, uninstall quarantine, seven-day automatic retention cleanup, administrator-initiated permanent deletion API, and per-service maintenance cleanup for failed deployment records, log contents, and old backups."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/healthz": {
+      "get": {
+        "summary": "Panel liveness",
+        "responses": {
+          "200": {
+            "description": "Panel is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "version",
+                    "uptime"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "uptime": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "summary": "Current session state",
+        "responses": {
+          "200": {
+            "description": "Session state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "summary": "Create an admin session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "description": "Too many failed attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "summary": "Destroy the current session, if present",
+        "description": "Always succeeds with a valid CSRF marker. An absent or expired session cookie is also treated as logged out.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/services": {
+      "get": {
+        "summary": "List services, health results and control state",
+        "description": "Public catalogue. This response never contains management directories or quarantine paths.",
+        "responses": {
+          "200": {
+            "description": "Catalogue snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/services/{id}/actions/{action}": {
+      "post": {
+        "summary": "Start, stop or restart a SuperWisdom Windows service",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Action completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/management": {
+      "get": {
+        "summary": "Inspect the managed project directory",
+        "description": "Requires an admin session. The directory exists only when the manifest declares management.directory. Directory size is scanned in the background. The first response can return status 'scanning'; the scan has a five-minute limit and successful results are cached for ten minutes. Pass refreshSize=1 to request a rescan; a cached value may be returned first while that rescan runs.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          },
+          {
+            "name": "refreshSize",
+            "in": "query",
+            "required": false,
+            "description": "Set to 1 to request a background rescan of the project directory size.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Management information for the authenticated administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/logs": {
+      "get": {
+        "summary": "Read the tail of a declared service log file",
+        "description": "Requires an administrator session. The service must declare management.logs.directory. SuperWisdom lists at most 200 regular text files to depth 3, defaults to the newest file, and returns at most the final 300 lines within the final 512 KiB. The response never contains the project's absolute directory.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "description": "Relative path selected from the files list. If it was rotated away, SuperWisdom falls back to the newest available file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded log file list, selected file and tail content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "unsafe_log_path: the requested file is absolute, traverses outside the log directory, uses an unsupported extension, or passes through a reparse point",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "The service was not found or logs_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "logs_unavailable: the declared directory or log file cannot be inspected safely",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/cleanup": {
+      "get": {
+        "summary": "Preview maintenance cleanup for one service",
+        "description": "Requires an administrator session. Returns the failed and needs-attention deployment records, the visible log files, and the old data backups that could be removed. Backups under _retained are never included. A backup referenced by a queued or running job, or by a failed job that is not being deleted in the same request, is marked ineligible.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          },
+          {
+            "name": "backupKeep",
+            "in": "query",
+            "required": false,
+            "description": "Number of newest normal backups to keep. Rollback snapshots do not count toward this value.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 2
+            }
+          },
+          {
+            "name": "releaseJobRefs",
+            "in": "query",
+            "required": false,
+            "description": "Use 1 to preview the plan when failed-job records are deleted in the same request, which releases the backups only those records reference.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cleanup plan and counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "service_not_found or management_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "summary": "Permanently clean up failed records, logs, and old backups",
+        "description": "Requires control to be enabled, an authenticated administrator, and the CSRF header. The server recomputes the plan at execution time; nothing outside <deploy-root>/<id>/backups or the declared log directory is touched. Log files are truncated to zero bytes and kept. _retained, the current app directory, and live data directories are never removed. Returns 200 with state=partial when some items could not be removed.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-operation cleanup result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request, invalid_backup_keep, or no_operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "csrf_failed, control_disabled, or protected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "service_not_found or management_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "deployment_active, cleanup_blocked, or unsafe_cleanup_path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/uninstall": {
+      "post": {
+        "summary": "Uninstall a managed Windows service",
+        "description": "Stops the Windows service, moves the project directory to the same-volume _superwisdom-retired directory, deletes the Windows service, and archives its manifest. Quarantined files are kept for seven days from uninstall completion and then permanently removed by the retention worker unless an administrator deletes them sooner. Requires control to be enabled and an authenticated administrator. The snapshot fields must match the current manifest and directory.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UninstallRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quarantine completed, or resumed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UninstallResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Stale snapshot, conflicting operation, unavailable target, or a partial/rolled-back uninstall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/retired-services": {
+      "get": {
+        "summary": "List completed quarantine records",
+        "description": "Requires an administrator session. The panel hides these records by default, but this API returns completed retired records so an administrator can explicitly show them. Paths are never included in the public /api/services response.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed retired records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RetiredService"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/retired-services/{key}": {
+      "get": {
+        "summary": "Inspect a completed quarantine record",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retired record and deletion eligibility",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetiredService"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/retired-services/{key}/delete": {
+      "post": {
+        "summary": "Permanently delete a quarantine record",
+        "description": "Starts an irreversible background deletion after validating the exact service ID, quarantine path, archive path, operation timestamp, managed roots, reparse points, active manifests, Windows service absence, and original directory absence. Project files do not go to the Recycle Bin. Requires an authenticated administrator, CSRF protection, and control to be enabled.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetiredDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Permanent deletion job queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetiredDeletionJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Stale snapshot, concurrent deletion, unsafe path, active service conflict, or a deletion task needing attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/retired-deletions/{jobId}": {
+      "get": {
+        "summary": "Read permanent-deletion job status",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current permanent-deletion job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetiredDeletionJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/agent/deployments": {
+      "post": {
+        "summary": "Upload a deployment package",
+        "description": "Requires a deployment token scoped to the service ID. The request body is a complete zip package and is validated before a deployment job is created. Uploading the same package for the same service is idempotent while the previous job is still pending.",
+        "security": [
+          {
+            "deployToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-SuperWisdom-Service-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "X-SuperWisdom-Package-SHA256",
+            "in": "header",
+            "required": true,
+            "description": "Lowercase or uppercase SHA-256 of the raw request body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Fa-f0-9]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "maxLength": 536870912
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Deployment job created or returned idempotently",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/agent/deployments/{jobId}": {
+      "get": {
+        "summary": "Read a deployment job with an agent token",
+        "security": [
+          {
+            "deployToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DeploymentJobID"
+          },
+          {
+            "name": "X-SuperWisdom-Service-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deployment job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployments": {
+      "get": {
+        "summary": "List deployment jobs",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deployment jobs ordered newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "deployments"
+                  ],
+                  "properties": {
+                    "deployments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Job"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployments/{jobId}": {
+      "get": {
+        "summary": "Read a deployment job",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DeploymentJobID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deployment job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployments/{jobId}/approve": {
+      "post": {
+        "summary": "Approve and execute a deployment",
+        "description": "The request must repeat the service ID and package hash shown in the approval dialog. Execution is asynchronous; poll the job until it reaches a terminal state.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentJobID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDeploymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Deployment accepted for execution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployments/{jobId}/reject": {
+      "post": {
+        "summary": "Reject a pending deployment",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentJobID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectDeploymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deployment rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployment-tokens": {
+      "get": {
+        "summary": "List deployment tokens",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token metadata; the secret value is never returned here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "tokens"
+                  ],
+                  "properties": {
+                    "tokens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Token"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a deployment token",
+        "description": "The response is the only time the token secret is returned.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeploymentTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Token created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/deployment-tokens/{tokenId}": {
+      "delete": {
+        "summary": "Revoke a deployment token",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "name": "tokenId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "CSRF": {
+        "name": "X-SuperWisdom-CSRF",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "1"
+        }
+      },
+      "ServiceID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$"
+        }
+      },
+      "DeploymentJobID": {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^dep-[0-9]{8}-[0-9]{6}-[A-Z2-7]{7}$"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Malformed request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "A valid admin session is required",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Control is disabled, the service is protected, or the action is not allowed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The service or management declaration was not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The requested operation conflicts with current state",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Management or login is not configured",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "superwisdom_session",
+        "description": "In-memory HttpOnly, SameSite=Strict administrator session."
+      },
+      "deployToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Deployment token scoped to one service ID. Send it in the Authorization header and identify the service with X-SuperWisdom-Service-ID."
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "authenticated",
+          "controlEnabled",
+          "canLogin",
+          "deployEnabled",
+          "version"
+        ],
+        "properties": {
+          "authenticated": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          },
+          "controlEnabled": {
+            "type": "boolean"
+          },
+          "canLogin": {
+            "type": "boolean"
+          },
+          "deployEnabled": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Catalogue": {
+        "type": "object",
+        "required": [
+          "generatedAt",
+          "summary",
+          "services"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CatalogueSummary"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistryError"
+            }
+          }
+        }
+      },
+      "CatalogueSummary": {
+        "type": "object",
+        "required": [
+          "total",
+          "healthy",
+          "unhealthy",
+          "unknown",
+          "managed",
+          "running"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "healthy": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unhealthy": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "managed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "running": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "RegistryError": {
+        "type": "object",
+        "required": [
+          "file",
+          "message"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "homepage",
+          "host",
+          "control",
+          "health",
+          "file"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "homepage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "host": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "format": "uri"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "string"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeView"
+          },
+          "control": {
+            "$ref": "#/components/schemas/ControlView"
+          },
+          "health": {
+            "$ref": "#/components/schemas/HealthResult"
+          },
+          "file": {
+            "type": "string"
+          }
+        }
+      },
+      "RuntimeView": {
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "startTimeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      },
+      "ControlView": {
+        "type": "object",
+        "required": [
+          "type",
+          "managed",
+          "enabled"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "none",
+              "windows-service"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "managed": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          },
+          "state": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "HealthResult": {
+        "type": "object",
+        "required": [
+          "status",
+          "latencyMs",
+          "checkedAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "healthy",
+              "unhealthy"
+            ]
+          },
+          "httpStatus": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          },
+          "latencyMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "ControlStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "available"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "ActionResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "status",
+          "message"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ControlStatus"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        }
+      },
+      "ManagementInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "directoryExists",
+          "directoryIsDirectory",
+          "size",
+          "target",
+          "protected",
+          "logs",
+          "uninstall"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "directory": {
+            "type": "string",
+            "description": "Absolute local project directory. Never present in the public catalogue response."
+          },
+          "directoryExists": {
+            "type": "boolean"
+          },
+          "directoryIsDirectory": {
+            "type": "boolean"
+          },
+          "lastModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Modification time of the project directory itself. This is not the newest file timestamp calculated recursively."
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeInfo"
+          },
+          "managedRoot": {
+            "type": "string"
+          },
+          "quarantineRoot": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "protected": {
+            "type": "boolean"
+          },
+          "logs": {
+            "$ref": "#/components/schemas/LogsInfo"
+          },
+          "uninstall": {
+            "$ref": "#/components/schemas/UninstallInfo"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/OperationInfo"
+          }
+        }
+      },
+      "SizeInfo": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "scanning",
+              "unavailable",
+              "timeout"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scannedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "UninstallInfo": {
+        "type": "object",
+        "required": [
+          "declared",
+          "available"
+        ],
+        "properties": {
+          "declared": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quarantine"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LogsInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "declared"
+        ],
+        "properties": {
+          "declared": {
+            "type": "boolean",
+            "description": "True when the manifest declares management.logs.directory. The public catalogue never exposes this field or a directory path."
+          }
+        }
+      },
+      "LogFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size",
+          "modifiedAt"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to the declared log directory, using forward slashes."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LogsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "files",
+          "selected",
+          "content",
+          "truncated",
+          "filesTruncated"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/LogFile"
+            }
+          },
+          "selected": {
+            "type": "string",
+            "description": "Selected relative file path, or an empty string when no supported file exists."
+          },
+          "content": {
+            "type": "string",
+            "description": "UTF-8 text tail, limited to 300 lines and 512 KiB. Invalid bytes are replaced with U+FFFD."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the returned content is shorter than the complete selected file."
+          },
+          "filesTruncated": {
+            "type": "boolean",
+            "description": "True when more than 200 supported files matched and only the newest 200 are listed."
+          }
+        }
+      },
+      "StepResult": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "stop-service",
+              "move-directory",
+              "delete-service",
+              "archive-manifest",
+              "record-delete",
+              "preflight",
+              "stage-directory",
+              "remove-directory",
+              "remove-archive",
+              "remove-uninstall-state"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "skipped",
+              "failed",
+              "rolled-back"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperationInfo": {
+        "type": "object",
+        "required": [
+          "state",
+          "startedAt",
+          "updatedAt",
+          "canResume",
+          "steps"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "attempted",
+              "partial",
+              "completed",
+              "failed",
+              "needs-attention"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quarantinePath": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "canResume": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            }
+          }
+        }
+      },
+      "UninstallRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "confirmId",
+          "directory",
+          "target"
+        ],
+        "properties": {
+          "confirmId": {
+            "type": "string",
+            "description": "Must exactly match the service ID shown in the confirmation dialog."
+          },
+          "directory": {
+            "type": "string",
+            "description": "The directory shown by GET /management. Rejects a stale confirmation page."
+          },
+          "target": {
+            "type": "string",
+            "description": "The Windows service name shown by GET /management. Rejects a changed manifest."
+          }
+        }
+      },
+      "UninstallResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "message",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "attempted",
+              "partial",
+              "completed",
+              "failed",
+              "needs-attention"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "quarantinePath": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code such as authentication_required, protected, stale_snapshot, uninstall_failed, logs_not_configured, unsafe_log_path, or logs_unavailable."
+          },
+          "operation": {
+            "$ref": "#/components/schemas/OperationInfo"
+          },
+          "deletion": {
+            "$ref": "#/components/schemas/RetiredDeletionJob"
+          },
+          "deployment": {
+            "$ref": "#/components/schemas/Job"
+          }
+        }
+      },
+      "RetiredService": {
+        "type": "object",
+        "required": [
+          "key",
+          "id",
+          "serviceName",
+          "target",
+          "quarantinePath",
+          "archivePath",
+          "completedAt",
+          "operationUpdatedAt",
+          "expiresAt",
+          "retentionState",
+          "size",
+          "canDelete"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Stable quarantine-record key derived from the service ID and UTC timestamp."
+          },
+          "id": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "quarantinePath": {
+            "type": "string",
+            "description": "Absolute same-volume quarantine directory. Only returned to an authenticated administrator."
+          },
+          "archivePath": {
+            "type": "string",
+            "description": "Archived manifest path. Only returned to an authenticated administrator."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operationUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Snapshot timestamp that must be echoed in RetiredDeleteRequest."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Fixed seven-day retention deadline measured from uninstall completion."
+          },
+          "retentionState": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "due",
+              "deleting",
+              "blocked"
+            ],
+            "description": "Current automatic-retention state. blocked means safety checks failed and files remain on disk."
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeInfo"
+          },
+          "deletion": {
+            "$ref": "#/components/schemas/RetiredDeletionJob"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why permanent deletion is unavailable, or a note about a resumable deletion."
+          }
+        }
+      },
+      "RetiredDeleteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "confirmId",
+          "quarantinePath",
+          "archivePath",
+          "operationUpdatedAt"
+        ],
+        "properties": {
+          "confirmId": {
+            "type": "string",
+            "description": "Must exactly match the service ID shown in the retired-record confirmation."
+          },
+          "quarantinePath": {
+            "type": "string",
+            "description": "Exact quarantine path shown by GET /api/retired-services/{key}."
+          },
+          "archivePath": {
+            "type": "string",
+            "description": "Exact archive path shown by GET /api/retired-services/{key}."
+          },
+          "operationUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Exact operationUpdatedAt shown by the detail request; prevents deleting a changed record."
+          }
+        }
+      },
+      "RetiredDeletionJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "serviceId",
+          "serviceName",
+          "target",
+          "state",
+          "trigger",
+          "startedAt",
+          "updatedAt",
+          "canRetry",
+          "canResume",
+          "steps",
+          "quarantinePath",
+          "archivePath"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "needs-attention"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "retention"
+            ],
+            "description": "Whether the deletion was started by an administrator or by the automatic seven-day retention worker."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          },
+          "canRetry": {
+            "type": "boolean"
+          },
+          "canResume": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            }
+          },
+          "stagedPath": {
+            "type": "string",
+            "description": "Temporary same-volume staging path used during deletion."
+          },
+          "quarantinePath": {
+            "type": "string"
+          },
+          "archivePath": {
+            "type": "string"
+          }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "required": [
+          "id",
+          "serviceId",
+          "name",
+          "version",
+          "status",
+          "packageSha256",
+          "packageBytes",
+          "firstInstall",
+          "targetService",
+          "backupMode",
+          "uploadedAt",
+          "updatedAt",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "approved",
+              "running",
+              "succeeded",
+              "failed",
+              "rejected",
+              "needs-attention"
+            ]
+          },
+          "packageSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "packageBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "release": {
+            "$ref": "#/components/schemas/DeploymentRelease"
+          },
+          "firstInstall": {
+            "type": "boolean"
+          },
+          "installRoot": {
+            "type": "string"
+          },
+          "targetService": {
+            "type": "string"
+          },
+          "previousVersion": {
+            "type": "string"
+          },
+          "backupMode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "copy"
+            ]
+          },
+          "backupKeep": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ingressConfig": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploadedBy": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "string"
+          },
+          "rejectedBy": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          },
+          "packageExpired": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobStep"
+            }
+          }
+        }
+      },
+      "JobStep": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "record-operation",
+              "validate-package",
+              "stop-service",
+              "backup-data",
+              "activate-release",
+              "configure-service",
+              "start-service",
+              "health-check",
+              "publish-manifest",
+              "rollback"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "skipped",
+              "failed",
+              "rolled-back"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "id",
+          "serviceId",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreatedToken": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Token"
+          },
+          {
+            "type": "object",
+            "required": [
+              "token"
+            ],
+            "properties": {
+              "token": {
+                "type": "string",
+                "description": "The secret is returned only once and is not stored in plaintext."
+              }
+            }
+          }
+        ]
+      },
+      "ApproveDeploymentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceId",
+          "packageSha256"
+        ],
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "packageSha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          }
+        }
+      },
+      "RejectDeploymentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "CreateDeploymentTokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceId"
+        ],
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "DeploymentRelease": {
+        "type": "object",
+        "description": "The sanitized release descriptor stored with a deployment job. The build section is removed before upload.",
+        "required": [
+          "contract",
+          "id",
+          "version",
+          "name",
+          "health",
+          "package",
+          "service"
+        ],
+        "properties": {
+          "contract": {
+            "const": "superwisdom-deploy/v1"
+          },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "homepage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "icon": {
+            "type": "string",
+            "format": "uri"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "health": {
+            "type": "string",
+            "format": "uri"
+          },
+          "package": {
+            "type": "object",
+            "required": [
+              "include"
+            ],
+            "properties": {
+              "include": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "service": {
+            "type": "object",
+            "required": [
+              "name",
+              "entrypoint"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "entrypoint": {
+                "type": "string"
+              },
+              "workingDirectory": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "startTimeoutSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "directories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "backup": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "copy"
+                ]
+              },
+              "keep": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            }
+          },
+          "ingress": {
+            "type": "object",
+            "required": [
+              "host",
+              "upstream"
+            ],
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "upstream": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "CleanupRequest": {
+        "type": "object",
+        "required": [
+          "confirmId",
+          "backupKeep",
+          "operations"
+        ],
+        "properties": {
+          "confirmId": {
+            "type": "string",
+            "description": "Must equal the service ID."
+          },
+          "backupKeep": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "failed-jobs",
+                "logs",
+                "backups"
+              ]
+            }
+          }
+        }
+      },
+      "CleanupPreview": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "installRoot": {
+            "type": "string"
+          },
+          "protected": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backupKeep": {
+            "type": "integer"
+          },
+          "releaseJobRefs": {
+            "type": "boolean"
+          },
+          "failedJobs": {
+            "type": "object"
+          },
+          "logs": {
+            "type": "object"
+          },
+          "backups": {
+            "type": "object"
+          }
+        }
+      },
+      "CleanupResult": {
+        "type": "object",
+        "required": [
+          "serviceId",
+          "state",
+          "message"
+        ],
+        "properties": {
+          "serviceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "partial",
+              "failed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "failedJobs": {
+            "type": "object"
+          },
+          "logs": {
+            "type": "object"
+          },
+          "backups": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

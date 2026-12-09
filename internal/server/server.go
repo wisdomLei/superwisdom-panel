@@ -130,7 +130,9 @@ func New(options Options) (*Server, error) {
 
 	mux.HandleFunc("GET /contract", server.contractPage)
 	mux.HandleFunc("GET /contract/v1", server.contractPage)
-	mux.HandleFunc("GET /contract/v1/{name}", server.contractFile)
+	mux.HandleFunc("GET /contract/v1/{name}", server.contractFile("v1"))
+	mux.HandleFunc("GET /contract/v2", server.contractPage)
+	mux.HandleFunc("GET /contract/v2/{name}", server.contractFile("v2"))
 	mux.HandleFunc("/", server.notFound)
 
 	server.handler = server.recoverPanic(server.securityHeaders(server.logRequests(mux)))
@@ -308,7 +310,7 @@ func (s *Server) serviceAction(writer http.ResponseWriter, request *http.Request
 		writeError(writer, http.StatusNotFound, "service_not_found", "没有找到该服务")
 		return
 	}
-	if item.Control.Type != "windows-service" || !s.catalog.ControlEnabled() {
+	if !item.Control.ServiceAvailable || !s.catalog.ControlEnabled() {
 		writeError(writer, http.StatusForbidden, "service_not_controllable", "该服务不支持面板启停")
 		return
 	}
@@ -333,7 +335,7 @@ func (s *Server) serviceAction(writer http.ResponseWriter, request *http.Request
 
 	base := context.WithoutCancel(request.Context())
 	timeout := s.catalog.ActionTimeout(item)
-	status, executeErr := s.catalog.Manager().Execute(base, item.Control.Target, action, timeout)
+	status, executeErr := s.catalog.Manager().Execute(base, item.Control.Service, action, timeout)
 	s.catalog.Invalidate()
 
 	resultEvent := attempt
@@ -590,42 +592,45 @@ func (s *Server) contractPage(writer http.ResponseWriter, request *http.Request)
 	_, _ = writer.Write(data)
 }
 
-func (s *Server) contractFile(writer http.ResponseWriter, request *http.Request) {
-	name := request.PathValue("name")
-	if name == "template.zip" {
-		data, err := contract.TemplateZip()
-		if err != nil {
-			s.internalError(writer, request, err)
+func (s *Server) contractFile(version string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		name := request.PathValue("name")
+		if name == "template.zip" {
+			data, err := contract.TemplateZip(version)
+			if err != nil {
+				s.internalError(writer, request, err)
+				return
+			}
+			writer.Header().Set("Content-Type", "application/zip")
+			writer.Header().Set("Content-Disposition",
+				fmt.Sprintf(`attachment; filename="superwisdom-contract-%s.zip"`, version))
+			writer.Header().Set("Cache-Control", "public, max-age=3600")
+			writer.WriteHeader(http.StatusOK)
+			_, _ = writer.Write(data)
 			return
 		}
-		writer.Header().Set("Content-Type", "application/zip")
-		writer.Header().Set("Content-Disposition", `attachment; filename="superwisdom-contract-v1.zip"`)
-		writer.Header().Set("Cache-Control", "public, max-age=3600")
+		if path.Base(name) != name || !contractFileAllowed(version, name) {
+			http.NotFound(writer, request)
+			return
+		}
+		data, err := contract.FS.ReadFile(path.Join(version, name))
+		if err != nil {
+			http.NotFound(writer, request)
+			return
+		}
+		contentType := mime.TypeByExtension(path.Ext(name))
+		if name == "version" {
+			contentType = "text/plain; charset=utf-8"
+		}
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
+		writer.Header().Set("Content-Type", contentType)
+		writer.Header().Set("Cache-Control", "public, max-age=300")
+		writer.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write(data)
-		return
 	}
-	if path.Base(name) != name || !contractFileAllowed(name) {
-		http.NotFound(writer, request)
-		return
-	}
-	data, err := contract.FS.ReadFile(path.Join("v1", name))
-	if err != nil {
-		http.NotFound(writer, request)
-		return
-	}
-	contentType := mime.TypeByExtension(path.Ext(name))
-	if name == "version" {
-		contentType = "text/plain; charset=utf-8"
-	}
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	writer.Header().Set("Content-Type", contentType)
-	writer.Header().Set("Cache-Control", "public, max-age=300")
-	writer.Header().Set("Content-Length", strconv.Itoa(len(data)))
-	writer.WriteHeader(http.StatusOK)
-	_, _ = writer.Write(data)
 }
 
 func (s *Server) notFound(writer http.ResponseWriter, request *http.Request) {
@@ -768,18 +773,13 @@ func isLoopbackAddress(address string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func contractFileAllowed(name string) bool {
-	allowed := map[string]bool{
-		"README.md":                        true,
-		"superwisdom.deploy.schema.json":   true,
-		"superwisdom.deploy.template.json": true,
-		"openapi.json":                     true,
-		"schema.json":                      true,
-		"template.json":                    true,
-		"version":                          true,
-		"winsw-template.xml":               true,
+func contractFileAllowed(version, name string) bool {
+	for _, candidate := range contract.Files(version) {
+		if candidate == name {
+			return true
+		}
 	}
-	return allowed[name]
+	return false
 }
 
 func actionMessage(action control.Action, name string) string {
