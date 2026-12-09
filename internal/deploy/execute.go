@@ -685,7 +685,9 @@ func (m *Manager) configureService(ctx context.Context, record jobRecord, releas
 	if err := m.installer.Configure(ctx, m.installationSpec(record, release)); err != nil {
 		return err
 	}
-	if err := applyServiceOwnership(record.InstallRoot, m.serviceUser, m.serviceGroup); err != nil {
+	if err := applyServiceOwnership(
+		record.InstallRoot, m.serviceUser, m.serviceGroup, record.FirstInstall, release.Data.Directories,
+	); err != nil {
 		return fmt.Errorf("设置部署目录属主：%w", err)
 	}
 	return nil

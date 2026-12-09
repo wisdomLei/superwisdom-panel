@@ -220,7 +220,7 @@ func makeEntrypointExecutable(string, Release) error {
 
 // applyServiceOwnership is a no-op on Windows; the service account is fixed by
 // the WinSW configuration.
-func applyServiceOwnership(string, string, string) error {
+func applyServiceOwnership(string, string, string, bool, []string) error {
 	return nil
 }
 

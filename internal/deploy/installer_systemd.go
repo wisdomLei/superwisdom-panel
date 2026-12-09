@@ -223,9 +223,9 @@ func buildSystemdUnit(spec systemdUnitSpec) ([]byte, error) {
 	if spec.WorkingDirectory != "" {
 		builder.WriteString("WorkingDirectory=" + systemdArgument(spec.WorkingDirectory) + "\n")
 	}
-	command := systemdArgument(executable)
+	command := systemdExecArgument(executable)
 	for _, argument := range spec.Arguments {
-		command += " " + systemdArgument(argument)
+		command += " " + systemdExecArgument(argument)
 	}
 	builder.WriteString("ExecStart=" + command + "\n")
 	for _, envName := range sortedEnvironmentNames(spec.Environment) {
@@ -254,10 +254,22 @@ func sortedEnvironmentNames(environment map[string]string) []string {
 	return names
 }
 
-// systemdArgument escapes a single command-line argument. Plain values stay
-// unquoted so generated units remain readable.
+// systemdArgument escapes a single argument for directives that do not expand
+// environment variables, such as WorkingDirectory. Plain values stay unquoted
+// so generated units remain readable.
 func systemdArgument(value string) string {
 	escaped := systemdEscape(value)
+	if strings.ContainsAny(value, " \t\"'\\") || escaped == "" {
+		return `"` + escaped + `"`
+	}
+	return escaped
+}
+
+// systemdExecArgument escapes an ExecStart command or argument. systemd
+// expands $VAR and ${VAR} on ExecStart, replacing unknown variables with an
+// empty string, so a literal $ must be doubled.
+func systemdExecArgument(value string) string {
+	escaped := strings.ReplaceAll(systemdEscape(value), "$", "$$")
 	if strings.ContainsAny(value, " \t\"'\\") || escaped == "" {
 		return `"` + escaped + `"`
 	}

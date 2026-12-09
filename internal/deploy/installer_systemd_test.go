@@ -83,11 +83,12 @@ func TestBuildSystemdUnit(t *testing.T) {
 		Description:      "Sample Service",
 		WorkingDirectory: "/opt/superwisdom/sample/app",
 		Executable:       "/opt/superwisdom/sample/app/bin/sample",
-		Arguments:        []string{"--port", "1234", "--name", "hello world", `quote"x`, "100%"},
+		Arguments:        []string{"--port", "1234", "--name", "hello world", `quote"x`, "100%", "--token=$HOME"},
 		Environment: map[string]string{
 			"ZETA":        "last",
 			"ALPHA":       "one two",
 			"SWP_LOG_DIR": "/opt/superwisdom/sample/logs",
+			"LITERAL":     "$HOME",
 		},
 		TimeoutStopSec: 42,
 		User:           "svc-user",
@@ -101,8 +102,9 @@ func TestBuildSystemdUnit(t *testing.T) {
 		"[Unit]\n",
 		"Description=Sample Service",
 		"WorkingDirectory=/opt/superwisdom/sample/app",
-		`ExecStart=/opt/superwisdom/sample/app/bin/sample --port 1234 --name "hello world" "quote\"x" 100%%`,
+		`ExecStart=/opt/superwisdom/sample/app/bin/sample --port 1234 --name "hello world" "quote\"x" 100%% --token=$$HOME`,
 		`Environment="ALPHA=one two"`,
+		`Environment="LITERAL=$HOME"`,
 		`Environment="SWP_LOG_DIR=/opt/superwisdom/sample/logs"`,
 		`Environment="ZETA=last"`,
 		"Restart=on-failure",
@@ -121,6 +123,18 @@ func TestBuildSystemdUnit(t *testing.T) {
 	}
 	if strings.Contains(unit, "untrusted") {
 		t.Fatalf("unit contains an unchecked environment value:\n%s", unit)
+	}
+}
+
+func TestSystemdExecArgumentEscapesDollarOnlyForExecStart(t *testing.T) {
+	if got := systemdExecArgument("--token=$HOME"); got != "--token=$$HOME" {
+		t.Fatalf("exec argument = %q, want literal dollar", got)
+	}
+	if got := systemdExecArgument("price is $5"); got != `"price is $$5"` {
+		t.Fatalf("quoted exec argument = %q", got)
+	}
+	if got := systemdArgument("--token=$HOME"); got != "--token=$HOME" {
+		t.Fatalf("non-exec argument = %q, systemd does not expand it", got)
 	}
 }
 

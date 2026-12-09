@@ -77,7 +77,7 @@ func makeEntrypointExecutable(string, Release) error {
 	return nil
 }
 
-func applyServiceOwnership(string, string, string) error {
+func applyServiceOwnership(string, string, string, bool, []string) error {
 	return nil
 }
 

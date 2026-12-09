@@ -93,9 +93,15 @@ func makeEntrypointExecutable(appPath string, release Release) error {
 	return nil
 }
 
-// applyServiceOwnership chowns the deployment tree to the configured service
+// applyServiceOwnership chowns deployment paths to the configured service
 // user/group so the systemd unit can read the program and write its data.
-func applyServiceOwnership(root, user, group string) error {
+//
+// A first install walks the whole install root once. Upgrades only walk the
+// directories this deployment replaced (app, releases, config, logs, service)
+// so a large data/ or backups/ tree is not traversed on every upgrade. Data
+// directories are still created by the deployment, so their path chain is
+// chowned without recursing into existing data.
+func applyServiceOwnership(root, user, group string, firstInstall bool, dataDirectories []string) error {
 	user = strings.TrimSpace(user)
 	group = strings.TrimSpace(group)
 	if user == "" && group == "" {
@@ -129,13 +135,51 @@ func applyServiceOwnership(root, user, group string) error {
 	} else if err != nil {
 		return err
 	}
-	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+	if err := chownServicePath(root, uid, gid); err != nil {
+		return err
+	}
+	walk, shallow := serviceOwnershipTargets(root, firstInstall, dataDirectories)
+	for _, path := range walk {
+		if err := walkServiceOwnership(path, uid, gid); err != nil {
+			return err
+		}
+	}
+	for _, path := range shallow {
+		if err := chownServicePath(path, uid, gid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// walkServiceOwnership chowns path and everything below it. WalkDir does not
+// follow the data-directory symlinks inside app, so a walked app tree never
+// descends into persistent data.
+func walkServiceOwnership(path string, uid, gid int) error {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return filepath.WalkDir(path, func(current string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if err := os.Lchown(path, uid, gid); err != nil {
-			return fmt.Errorf("设置 %s 的属主：%w", path, err)
+		if err := os.Lchown(current, uid, gid); err != nil {
+			return fmt.Errorf("设置 %s 的属主：%w", current, err)
 		}
 		return nil
 	})
+}
+
+func chownServicePath(path string, uid, gid int) error {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := os.Lchown(path, uid, gid); err != nil {
+		return fmt.Errorf("设置 %s 的属主：%w", path, err)
+	}
+	return nil
 }
